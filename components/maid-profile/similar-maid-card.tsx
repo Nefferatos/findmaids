@@ -5,7 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Lock, Star } from "lucide-react";
 import { ShortlistHeart } from "@/components/maid-profile/action-buttons";
-import { nationalityFlag, shortNationality, type SimilarMaid } from "@/lib/maid-detail";
+import { nationalityFlag, shortNationality } from "@/lib/maid-flags";
+import type { SimilarMaid } from "@/lib/maid-detail";
 
 const tagStyles: Record<string, string> = {
   Featured: "bg-amber-500 text-white",

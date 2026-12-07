@@ -91,22 +91,8 @@ export type MaidDetail = {
   similarMaids: SimilarMaid[];
 };
 
-export function nationalityFlag(nationality: string): string {
-  const value = nationality.toLowerCase();
-  if (value.includes("filipin")) return "🇵🇭";
-  if (value.includes("indones")) return "🇮🇩";
-  if (value.includes("myanm") || value.includes("burm")) return "🇲🇲";
-  if (value.includes("indian") || value.includes("india")) return "🇮🇳";
-  if (value.includes("sri lank")) return "🇱🇰";
-  if (value.includes("cambod")) return "🇰🇭";
-  if (value.includes("bangla")) return "🇧🇩";
-  if (value.includes("nepal")) return "🇳🇵";
-  return "";
-}
-
-export function shortNationality(nationality: string): string {
-  return nationality.replace(/\s*maid$/i, "").trim();
-}
+import { nationalityFlag, shortNationality } from "@/lib/maid-flags";
+export { nationalityFlag, shortNationality } from "@/lib/maid-flags";
 
 function maidWhere(id: string) {
   const visibility = sampleAgencyVisibilityWhere();

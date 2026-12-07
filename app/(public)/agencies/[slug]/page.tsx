@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import nextDynamic from "next/dynamic";
+import { AgencyMap } from "@/components/agency-profile/agency-map";
 import { auth } from "@/auth";
 import { Phone } from "lucide-react";
 import { Container } from "@/components/site";
@@ -16,11 +16,6 @@ import {
   type AgencyDetail,
 } from "@/lib/agency-detail";
 import { logger } from "@/lib/logger";
-
-const AgencyMap = nextDynamic(
-  () => import("@/components/agency-profile/agency-map").then((m) => m.AgencyMap),
-  { ssr: false },
-);
 
 export const dynamic = "force-dynamic";
 
