@@ -319,9 +319,11 @@ export function ResetPasswordForm({ token }: { token: string }) {
 export function EnquiryForm({
   agencyId,
   agencyName,
+  maidId,
 }: {
   agencyId: string;
   agencyName: string;
+  maidId?: string;
 }) {
   const [state, setState] = useState<FormState>({ message: "", error: false });
   const [turnstileToken, setTurnstileToken] = useState("");
@@ -332,6 +334,7 @@ export function EnquiryForm({
       body: JSON.stringify({
         ...Object.fromEntries(formData),
         agencyId,
+        ...(maidId ? { maidId } : {}),
         turnstileToken,
         acquisitionSource: getFirstTouch(),
       }),

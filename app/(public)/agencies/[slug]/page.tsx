@@ -8,7 +8,8 @@ import { Phone } from "lucide-react";
 import { Container } from "@/components/site";
 import { DataUnavailable } from "@/components/data-unavailable";
 import { AvailableMaids } from "@/components/agency-profile/available-maids";
-import { OpenRequirementsButton } from "@/components/agency-profile/open-requirements";
+import { AgencyCard } from "@/components/agency-profile/agency-card";
+import { EnquiryCard } from "@/components/agency-profile/enquiry-card";
 import { AgencyEnquiryWidget } from "@/components/agency-enquiry-widget";
 import {
   agencyDescriptionHtml,
@@ -136,45 +137,6 @@ function AgencyHero({ agency }: { agency: AgencyDetail }) {
   );
 }
 
-function ContactCard({ agency }: { agency: AgencyDetail }) {
-  const rows: { label: string; value: React.ReactNode }[] = [];
-  if (agency.phone)
-    rows.push({ label: "Office phone", value: <a className="text-primary hover:underline" href={`tel:${agency.phone}`}>{agency.phone}</a> });
-  if (agency.whatsapp)
-    rows.push({ label: "Mobile", value: <a className="text-primary hover:underline" href={`tel:${agency.whatsapp}`}>{agency.whatsapp}</a> });
-  if (agency.email)
-    rows.push({ label: "Email", value: <a className="text-primary hover:underline" href={`mailto:${agency.email}`}>{agency.email}</a> });
-  if (agency.website)
-    rows.push({ label: "Website", value: <a className="text-primary hover:underline" href={agency.website} target="_blank" rel="noopener nofollow">{agency.website.replace(/^https?:\/\//, "")}</a> });
-  if (agency.contactPerson)
-    rows.push({ label: "Contact person", value: agency.contactPerson });
-  if (agency.address)
-    rows.push({
-      label: "Address",
-      value: (
-        <span>{agency.address} <a href="#agency-map" className="text-primary hover:underline">View on map</a></span>
-      ),
-    });
-
-  return (
-    <section className="rounded-2xl border border-[var(--border)] bg-white p-5">
-      <h2 className="font-display text-xl font-bold">Contact details</h2>
-      <p className="text-muted-foreground mt-1 text-sm">
-        {agency.name}
-        {agency.licenseNumber ? ` · Licence ${agency.licenseNumber}` : ""}
-      </p>
-      <dl className="mt-3 space-y-2 text-sm">
-        {rows.map((row) => (
-          <div key={row.label}>
-            <dt className="text-muted-foreground text-xs font-bold uppercase">{row.label}</dt>
-            <dd>{row.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
-
 function directionsHref(office: { latitude: number | null; longitude: number | null; address: string }) {
   if (office.latitude !== null && office.longitude !== null)
     return `https://www.google.com/maps/dir/?api=1&destination=${office.latitude},${office.longitude}`;
@@ -265,18 +227,11 @@ function MainColumn({
 function SidebarColumn({ agency }: { agency: AgencyDetail }) {
   return (
     <aside className="space-y-6 lg:sticky lg:top-6 lg:self-start">
-      <ContactCard agency={agency} />
-      <section className="rounded-2xl border border-[var(--border)] bg-white p-5">
-        <h2 className="font-display text-xl font-bold">Can&apos;t find the right maid?</h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Send your requirements to licensed maid agencies, and agencies with a
-          suitable maid will contact you.
-        </p>
-        <OpenRequirementsButton className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-md bg-orange-500 px-4 text-sm font-bold text-white hover:brightness-95" />
-        <Link href="/maid-agency" className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-[var(--border)] px-4 text-sm font-bold hover:bg-[var(--muted)]">
-          All maid agencies
-        </Link>
-      </section>
+      <AgencyCard agency={agency} maidCount={agency.maidCount} />
+      <EnquiryCard
+        agencyId={agency.id}
+        agencyName={agency.name}
+      />
     </aside>
   );
 }
