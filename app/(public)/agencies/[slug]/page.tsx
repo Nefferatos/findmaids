@@ -220,11 +220,9 @@ function OfficeHoursCard({ agency }: { agency: AgencyDetail }) {
 function MainColumn({
   agency,
   visibleMaids,
-  authenticated,
 }: {
   agency: AgencyDetail;
   visibleMaids: AgencyDetail["maids"];
-  authenticated: boolean;
 }) {
   return (
     <div className="min-w-0 space-y-6">
@@ -241,7 +239,7 @@ function MainColumn({
           </Link>
         </div>
         <div className="mt-3">
-          <AvailableMaids maids={visibleMaids} authenticated={authenticated} />
+          <AvailableMaids maids={visibleMaids} />
         </div>
         {agency.maidCount > 0 && (
           <div className="mt-4 text-center">
@@ -398,7 +396,7 @@ export default async function AgencyProfilePage({
         </div>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <MainColumn agency={agency} visibleMaids={visibleMaids} authenticated={authenticated} />
+          <MainColumn agency={agency} visibleMaids={visibleMaids} />
           <SidebarColumn agency={agency} />
         </div>
       </Container>

@@ -3,13 +3,26 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import type { HomeMaid } from "@/lib/home";
 import { maidInitials } from "@/lib/maid-photo";
 import { MaidName, PhotoLockOverlay, useUnlocked } from "@/components/maid-privacy";
 
 const tagStyles: Record<"Featured" | "New", string> = {
   Featured: "bg-[var(--accent)] text-[#3a2e00]",
   New: "bg-[var(--primary)] text-[var(--primary-foreground)]",
+};
+
+/** Minimal maid shape the card renders (homepage + agency previews satisfy it). */
+export type MaidCardMaid = {
+  id: string;
+  photoUrl: string | null;
+  name: string;
+  nationality: string;
+  age: number | null;
+  placementType: string;
+  tag: "Featured" | "New" | null;
+  postedLabel: string;
+  agencyName?: string | null;
+  agencySlug?: string | null;
 };
 
 /**
@@ -21,7 +34,13 @@ const tagStyles: Record<"Featured" | "New", string> = {
  * placeholder instead of rendering the browser's broken-image alt text over
  * the card.
  */
-export function MaidCard({ maid }: { maid: HomeMaid }) {
+export function MaidCard({
+  maid,
+  hideAgency = false,
+}: {
+  maid: MaidCardMaid;
+  hideAgency?: boolean;
+}) {
   const href = `/maids/${maid.id}`;
   const [photoFailed, setPhotoFailed] = useState(false);
   const showPhoto = Boolean(maid.photoUrl) && !photoFailed;
@@ -81,7 +100,7 @@ export function MaidCard({ maid }: { maid: HomeMaid }) {
         <span className="mt-auto inline-flex w-fit max-w-full items-center self-start truncate rounded-full bg-[var(--muted)] px-2 py-0.5 text-[0.62rem] font-semibold">
           {maid.placementType || "Maid profile"}
         </span>
-        {maid.agencyName && (
+        {!hideAgency && maid.agencyName && (
           <div className="text-muted-foreground truncate text-[0.66rem]">
             {maid.agencySlug ? (
               <Link
