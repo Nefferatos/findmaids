@@ -25,6 +25,16 @@ function withSchema(connectionString: string) {
   }
 }
 
+function isLocalhostDatabase(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "::1";
+  } catch {
+    return false;
+  }
+}
+
 function createPrismaClient() {
   let connectionString: string | undefined;
 
@@ -46,6 +56,21 @@ function createPrismaClient() {
   // environment variables that are set to an empty string.
   if (process.env.PRISMA_MOCK === "true" || !connectionString) {
     // Use the in-memory mock client so the app can build and run without a database.
+    return mockPrismaClient;
+  }
+
+  // During a Next.js production build (`next build`), there is no Cloudflare
+  // request context and no Hyperdrive binding. If DATABASE_URL points at a
+  // localhost address, no database is reachable at build time (the build machine
+  // is not the developer's workstation). Fall back to the mock client so static
+  // generation (sitemap, etc.) completes instead of failing on a refused
+  // connection. Local `next dev` / `next start` are not affected: they run in a
+  // different phase and keep using the real client when a local DB is running.
+  if (
+    process.env.NEXT_PHASE === "phase-production-build" &&
+    connectionString &&
+    isLocalhostDatabase(connectionString)
+  ) {
     return mockPrismaClient;
   }
 

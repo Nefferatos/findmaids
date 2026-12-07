@@ -1,17 +1,37 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import Google from "next-auth/providers/google";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { verifyAccountPassword } from "@/lib/credentials";
+import { resolveSupabaseOAuthAccount } from "@/lib/oauth-account";
+import {
+  SUPABASE_OAUTH_TOKEN_COOKIE,
+  supabaseGetIdentity,
+} from "@/lib/supabase-auth";
+import { readCookie } from "@/lib/security/cookies";
 import { clientIp } from "@/lib/security/client-ip";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { decryptTotpSecret, verifyTotp } from "@/lib/totp";
+import { logger } from "@/lib/logger";
 
 /** Accounts can sign in with their username, email, or legacy platform email. */
 const PLATFORM_EMAIL_DOMAIN = "findmaids.sg";
 const LEGACY_EMAIL_DOMAIN = "findmaids.ph";
 const emailSchema = z.string().email();
+
+/**
+ * Failure of the Supabase-hosted Google flow. The `code` is forwarded to the
+ * completion page (`?error=CredentialsSignin&code=…`) so it can show the right
+ * message instead of a generic credential error.
+ */
+class SupabaseOAuthError extends CredentialsSignin {
+  code: string;
+
+  constructor(code: "oauth_failed" | "account_disabled" | "mfa_required") {
+    super(code);
+    this.code = code;
+  }
+}
 
 const credentialsSchema = z.object({
   // Accepts an email address or a username.
@@ -77,7 +97,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // which addresses exist.
         if (!(await verifyAccountPassword(user, parsed.data.password)))
           return null;
-        if (!user.emailVerified) return null;
+        // Supabase Auth already enforces email confirmation for linked accounts
+        // (the password grant rejects unconfirmed users); mirror that stamp onto
+        // the profile. Legacy accounts still wait for the app's own link.
+        if (!user.emailVerified) {
+          if (user.supabaseUserId) {
+            await prisma.user.update({
+              where: { id: user.id },
+              data: { emailVerified: new Date() },
+            });
+          } else {
+            return null;
+          }
+        }
         if (user.disabled) return null;
         if (user.role === "ADMIN" && user.totpEnabled) {
           if (!parsed.data.totp || !user.totpSecret) return null;
@@ -105,48 +137,59 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         };
       },
     }),
-    ...(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET
-      ? [
-          Google({
-            clientId: process.env.AUTH_GOOGLE_ID,
-            clientSecret: process.env.AUTH_GOOGLE_SECRET,
-          }),
-        ]
-      : []),
+    /**
+     * Google (and any other dashboard-configured provider) is brokered by
+     * Supabase, not by Auth.js: `/api/auth/supabase/google` starts the PKCE
+     * redirect and `/api/auth/supabase/callback` stores the proved Supabase
+     * access token in a two-minute HttpOnly cookie. This provider trades that
+     * token for the app's own session, so roles, `disabled` and admin TOTP keep
+     * applying. It is always registered because the credentials are the cookie,
+     * not environment variables — without Supabase configured the cookie is
+     * never issued and every call fails closed.
+     */
+    Credentials({
+      id: "supabase-oauth",
+      name: "Supabase OAuth",
+      credentials: {},
+      async authorize(_credentials, request) {
+        const accessToken = readCookie(request, SUPABASE_OAUTH_TOKEN_COOKIE);
+        if (!accessToken) {
+          logger.warn({ reason: "missing_access_token_cookie" }, "Supabase OAuth provider: no access token cookie");
+          throw new SupabaseOAuthError("oauth_failed");
+        }
+        // Ask GoTrue instead of trusting the cookie: a deleted or banned
+        // identity stops signing in immediately.
+        const verified = await supabaseGetIdentity(accessToken);
+        if (!verified.ok || !verified.identity?.emailConfirmed) {
+          logger.warn({
+            reason: "identity_failed",
+            error: verified.error,
+            emailConfirmed: verified.identity?.emailConfirmed,
+          }, "Supabase OAuth provider: identity verification failed");
+          throw new SupabaseOAuthError("oauth_failed");
+        }
+        const account = await resolveSupabaseOAuthAccount(verified.identity);
+        if (!account) {
+          logger.warn({ reason: "account_resolution_failed", email: verified.identity.email }, "Supabase OAuth provider: account resolution failed");
+          throw new SupabaseOAuthError("oauth_failed");
+        }
+        if (account.disabled) throw new SupabaseOAuthError("account_disabled");
+        // Google cannot satisfy the admin TOTP gate, so an administrator with
+        // 2FA must use the password form (which asks for the code).
+        if (account.role === "ADMIN" && account.totpEnabled)
+          throw new SupabaseOAuthError("mfa_required");
+        return {
+          id: account.id,
+          name: account.name,
+          email: account.email,
+          role: account.role,
+          adminMfaVerified: false,
+          adminMfaVerifiedAt: null,
+        };
+      },
+    }),
   ],
   callbacks: {
-    async signIn({ user, account }) {
-      if (account?.provider === "google" && user.email) {
-        const dbUser = await prisma.user.upsert({
-          where: { email: user.email.toLowerCase() },
-          update: {
-            emailVerified: new Date(),
-            name: user.name ?? undefined,
-            image: user.image ?? undefined,
-          },
-          create: {
-            email: user.email.toLowerCase(),
-            emailVerified: new Date(),
-            name: user.name,
-            image: user.image,
-            role: "VISITOR",
-          },
-          select: { id: true, role: true },
-        });
-        user.id = dbUser.id;
-        Object.assign(user, { role: dbUser.role });
-        const security = await prisma.user.findUnique({
-          where: { id: dbUser.id },
-          select: { totpEnabled: true, disabled: true },
-        });
-        if (
-          security?.disabled ||
-          (security?.totpEnabled && dbUser.role === "ADMIN")
-        )
-          return false;
-      }
-      return true;
-    },
     async jwt({ token, user }) {
       if (user?.id) {
         token.sub = user.id;

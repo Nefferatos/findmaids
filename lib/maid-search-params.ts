@@ -148,14 +148,18 @@ export function maidSearchQueryString(filters: MaidSearchFilters): string {
 }
 
 /** Link to the results list, preserving filters and page. */
-export function maidSearchHref(filters: MaidSearchFilters, page = 1): string {
+export function maidSearchHref(
+  filters: MaidSearchFilters,
+  page = 1,
+  base = "/maids/search",
+): string {
   const query = maidSearchQueryString(filters);
   if (page > 1) {
     const params = new URLSearchParams(query);
     params.set("page", String(page));
-    return `/maids/search?${params.toString()}`;
+    return `${base}?${params.toString()}`;
   }
-  return query ? `/maids/search?${query}` : "/maids/search";
+  return query ? `${base}?${query}` : base;
 }
 
 export type MaidFilterChip = {
@@ -178,9 +182,9 @@ function cloneFilters(filters: MaidSearchFilters): MaidSearchFilters {
   };
 }
 
-function withQuery(filters: MaidSearchFilters): string {
+function withQuery(filters: MaidSearchFilters, base = "/maids/search"): string {
   const query = maidSearchQueryString(filters);
-  return query ? `/maids/search?${query}` : "/maids/search";
+  return query ? `${base}?${query}` : base;
 }
 
 /**
@@ -189,8 +193,9 @@ function withQuery(filters: MaidSearchFilters): string {
  */
 export function maidFilterChips(
   filters: MaidSearchFilters,
-  options?: { agencyName?: string | null },
+  options?: { agencyName?: string | null; base?: string },
 ): MaidFilterChip[] {
+  const base = options?.base ?? "/maids/search";
   const chips: MaidFilterChip[] = [];
   const add = (
     key: string,
@@ -199,7 +204,7 @@ export function maidFilterChips(
   ) => {
     const next = cloneFilters(filters);
     mutate(next);
-    chips.push({ key, label, href: withQuery(next) });
+    chips.push({ key, label, href: withQuery(next, base) });
   };
 
   if (filters.q)

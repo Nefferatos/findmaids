@@ -76,7 +76,6 @@ export const demoMaidProfiles = [
   },
 ] as const;
 
-
 export type DemoMaidStatus = "Available" | "Placed" | "On hold";
 
 /**
@@ -287,7 +286,8 @@ export function filterDemoAgencyRoster(filters: {
   const status = filters.status?.trim().toLowerCase();
   return demoAgencyRoster.filter((maid) => {
     if (agency && maid.agency !== agency) return false;
-    if (nationality && maid.nationality.toLowerCase() !== nationality) return false;
+    if (nationality && maid.nationality.toLowerCase() !== nationality)
+      return false;
     if (status && maid.status.toLowerCase() !== status) return false;
     return true;
   });
@@ -302,4 +302,3 @@ export function demoRosterNationalities(agency?: string): string[] {
     a.localeCompare(b),
   );
 }
-

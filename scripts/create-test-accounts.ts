@@ -129,12 +129,16 @@ async function create() {
   console.log("Test accounts ready (password for all: %s)", password);
   for (const account of accounts)
     console.log(` - ${account.email} (${account.role})`);
-  console.log("Agencies: /agencies/test-agency (owned), /agencies/test-agency-two");
+  console.log(
+    "Agencies: /agencies/test-agency (owned), /agencies/test-agency-two",
+  );
 }
 
 async function main() {
   if (process.env.CONFIRM_TEST_ACCOUNTS !== "yes")
-    throw new Error('Set CONFIRM_TEST_ACCOUNTS=yes to create or delete test accounts.');
+    throw new Error(
+      "Set CONFIRM_TEST_ACCOUNTS=yes to create or delete test accounts.",
+    );
   if (process.argv.includes("--delete")) await remove();
   else await create();
 }

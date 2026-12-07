@@ -11,10 +11,15 @@ import {
 import { hash } from "bcryptjs";
 import type { PrismaClient } from "@/lib/generated/prisma/client";
 import {
+  createPkcePair,
   supabaseAuthEnabled,
+  supabaseAuthorizeUrl,
   supabaseCreateUser,
   supabaseDeleteUser,
+  supabaseExchangeCode,
   supabaseFindUserIdByEmail,
+  supabaseGetIdentity,
+  supabaseOAuthCallbackUrl,
   supabasePasswordGrant,
   supabaseSetPassword,
 } from "@/lib/supabase-auth";
@@ -36,8 +41,10 @@ type FetchCall = { url: string; init: RequestInit };
 const authEnvKeys = [
   "SUPABASE_URL",
   "SUPABASE_ANON_KEY",
-  "SUPABASE_SERVICE_ROLE_KEY",
+  "SUPABASE_PUBLISHABLE_KEY",
   "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+  "SUPABASE_SERVICE_ROLE_KEY",
   "SUPABASE_AUTH_DISABLED",
 ] as const;
 const savedEnv = Object.fromEntries(
@@ -48,7 +55,9 @@ function configureSupabase(overrides: Record<string, string | undefined> = {}) {
   process.env.SUPABASE_URL = "https://project.supabase.co";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key";
   process.env.SUPABASE_ANON_KEY = "anon-key";
+  delete process.env.SUPABASE_PUBLISHABLE_KEY;
   delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   delete process.env.SUPABASE_AUTH_DISABLED;
   for (const [key, value] of Object.entries(overrides)) {
     if (value === undefined) delete process.env[key];
@@ -87,10 +96,12 @@ function headersOf(call: FetchCall) {
 const password = "Valid-test-password-821!";
 let prisma: PrismaClient;
 let credentials: typeof import("@/lib/credentials");
+let oauthAccounts: typeof import("@/lib/oauth-account");
 
 beforeAll(async () => {
   ({ prisma } = await import("@/lib/prisma"));
   credentials = await import("@/lib/credentials");
+  oauthAccounts = await import("@/lib/oauth-account");
 });
 
 beforeEach(() => {
@@ -116,6 +127,13 @@ describe("supabase auth configuration", () => {
     expect(supabaseAuthEnabled()).toBe(false);
   });
 
+  it("is disabled when the project URL is malformed or not http(s)", () => {
+    configureSupabase({ SUPABASE_URL: "not-a-url" });
+    expect(supabaseAuthEnabled()).toBe(false);
+    configureSupabase({ SUPABASE_URL: "file:///etc/passwd" });
+    expect(supabaseAuthEnabled()).toBe(false);
+  });
+
   it("can be switched off for offline runs even with credentials present", () => {
     configureSupabase({ SUPABASE_AUTH_DISABLED: "true" });
     expect(supabaseAuthEnabled()).toBe(false);
@@ -127,7 +145,7 @@ describe("supabase auth configuration", () => {
 });
 
 describe("supabase users", () => {
-  it("creates the identity with the app-owned verification flag", async () => {
+  it("creates a confirmed identity by default for legacy linking", async () => {
     const calls = stubFetch([{ status: 200, body: { id: "auth-user-1" } }]);
 
     await expect(
@@ -147,10 +165,24 @@ describe("supabase users", () => {
     expect(headersOf(calls[0]).Authorization).toBe("Bearer service-role-key");
     expect(bodyOf(calls[0])).toMatchObject({
       email: "employer@example.test",
-      // The app sends its own verification e-mail (`/api/verify-email`).
+      // Default: confirmed immediately (legacy account auto-linking).
       email_confirm: true,
       user_metadata: { name: "Employer", account_type: "employer" },
     });
+  });
+
+  it("creates an unconfirmed identity so Supabase sends its confirmation email", async () => {
+    const calls = stubFetch([{ status: 200, body: { id: "auth-user-2" } }]);
+
+    await expect(
+      supabaseCreateUser({
+        email: "signup@example.test",
+        password,
+        emailConfirm: false,
+      }),
+    ).resolves.toEqual({ ok: true, userId: "auth-user-2" });
+
+    expect(bodyOf(calls[0])).toMatchObject({ email_confirm: false });
   });
 
   it("reports an existing identity instead of throwing", async () => {
@@ -462,5 +494,384 @@ describe("supabase users", () => {
         credentials.applyNewPassword(user, "New-password-123"),
       ).resolves.toBe(false);
     });
+  });
+});
+
+/**
+ * Google sign-in is brokered by Supabase: the app builds the `/authorize` URL,
+ * proves the callback code with PKCE, and re-checks the token before Auth.js
+ * issues a session. `fetch` is stubbed throughout, as above.
+ */
+describe("supabase oauth", () => {
+  const redirectTo = "https://findmaids.test/api/auth/supabase/callback";
+
+  it("derives an S256 challenge from the PKCE verifier", async () => {
+    const { verifier, challenge } = await createPkcePair();
+    expect(verifier).toMatch(/^[\w-]{43,128}$/);
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(verifier),
+    );
+    const expected = btoa(String.fromCharCode(...new Uint8Array(digest)))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replace(/=+$/, "");
+    expect(challenge).toBe(expected);
+  });
+
+  it("builds the Supabase authorize URL for Google", () => {
+    const url = new URL(
+      supabaseAuthorizeUrl({
+        provider: "google",
+        redirectTo,
+        codeChallenge: "challenge-1",
+      }) ?? "",
+    );
+    expect(`${url.origin}${url.pathname}`).toBe(
+      "https://project.supabase.co/auth/v1/authorize",
+    );
+    expect(url.searchParams.get("provider")).toBe("google");
+    expect(url.searchParams.get("redirect_to")).toBe(redirectTo);
+    expect(url.searchParams.get("code_challenge")).toBe("challenge-1");
+    expect(url.searchParams.get("code_challenge_method")).toBe("s256");
+  });
+
+  it("has no authorize URL when the project is switched off", () => {
+    configureSupabase({ SUPABASE_AUTH_DISABLED: "true" });
+    expect(
+      supabaseAuthorizeUrl({
+        provider: "google",
+        redirectTo,
+        codeChallenge: "challenge-1",
+      }),
+    ).toBeNull();
+  });
+
+  it("exchanges the callback code with the PKCE verifier", async () => {
+    const calls = stubFetch([
+      {
+        status: 200,
+        body: {
+          access_token: "access-token-1",
+          refresh_token: "refresh-token-1",
+          user: {
+            id: "auth-user-1",
+            email: "Employer@Example.test",
+            email_confirmed_at: "2026-01-01T00:00:00Z",
+            user_metadata: {
+              name: "Employer",
+              avatar_url: "https://img.example.test/a.png",
+            },
+          },
+        },
+      },
+    ]);
+
+    await expect(
+      supabaseExchangeCode({ code: "code-1", codeVerifier: "verifier-1" }),
+    ).resolves.toEqual({
+      ok: true,
+      accessToken: "access-token-1",
+      identity: {
+        id: "auth-user-1",
+        email: "employer@example.test",
+        name: "Employer",
+        image: "https://img.example.test/a.png",
+        emailConfirmed: true,
+      },
+    });
+
+    expect(calls[0].url).toBe(
+      "https://project.supabase.co/auth/v1/token?grant_type=pkce",
+    );
+    expect(calls[0].init.method).toBe("POST");
+    expect(headersOf(calls[0]).apikey).toBe("anon-key");
+    expect(bodyOf(calls[0])).toEqual({
+      auth_code: "code-1",
+      code_verifier: "verifier-1",
+    });
+  });
+
+  it("names a Google provider that is switched off in the dashboard", async () => {
+    stubFetch([
+      {
+        status: 400,
+        body: {
+          code: 400,
+          error_code: "validation_failed",
+          msg: "Unsupported provider: provider is not enabled",
+        },
+      },
+    ]);
+    await expect(
+      supabaseExchangeCode({ code: "code-1", codeVerifier: "verifier-1" }),
+    ).resolves.toEqual({ ok: false, error: "provider_disabled" });
+  });
+
+  it("rejects an expired or reused code", async () => {
+    stubFetch([
+      {
+        status: 401,
+        body: {
+          error: "invalid_grant",
+          error_description: "invalid flow state",
+        },
+      },
+    ]);
+    await expect(
+      supabaseExchangeCode({ code: "code-1", codeVerifier: "verifier-1" }),
+    ).resolves.toEqual({ ok: false, error: "invalid_credentials" });
+  });
+
+  it("confirms the identity behind an access token with GoTrue", async () => {
+    const calls = stubFetch([
+      {
+        status: 200,
+        body: {
+          id: "auth-user-1",
+          email: "employer@example.test",
+          email_confirmed_at: "2026-01-01T00:00:00Z",
+          user_metadata: { full_name: "Employer" },
+        },
+      },
+    ]);
+
+    await expect(supabaseGetIdentity("access-token-1")).resolves.toEqual({
+      ok: true,
+      accessToken: "access-token-1",
+      identity: {
+        id: "auth-user-1",
+        email: "employer@example.test",
+        name: "Employer",
+        image: null,
+        emailConfirmed: true,
+      },
+    });
+
+    expect(calls[0].url).toBe("https://project.supabase.co/auth/v1/user");
+    expect(headersOf(calls[0]).apikey).toBe("anon-key");
+    // The caller's token decides which identity is returned, not the project key.
+    expect(headersOf(calls[0]).Authorization).toBe("Bearer access-token-1");
+  });
+
+  it("does not accept a revoked access token", async () => {
+    stubFetch([{ status: 403, body: { message: "invalid JWT" } }]);
+    await expect(supabaseGetIdentity("revoked-token")).resolves.toEqual({
+      ok: false,
+      error: "invalid_credentials",
+    });
+  });
+});
+
+describe("resolveSupabaseOAuthAccount", () => {
+  const identity = {
+    id: "supabase-user-1",
+    email: "Google.User@Example.test",
+    name: "Google User",
+    image: "https://img.example.test/a.png",
+    emailConfirmed: true,
+  };
+
+  it("creates a VISITOR profile on the first Google sign-in", async () => {
+    const account = await oauthAccounts.resolveSupabaseOAuthAccount(identity);
+
+    expect(account).toMatchObject({
+      email: "google.user@example.test",
+      name: "Google User",
+      role: "VISITOR",
+      disabled: false,
+    });
+    const stored = await prisma.user.findUnique({
+      where: { email: "google.user@example.test" },
+    });
+    expect(stored?.supabaseUserId).toBe("supabase-user-1");
+    expect(stored?.emailVerified).toBeInstanceOf(Date);
+    // Supabase owns the credential, so no local hash is stored.
+    expect(stored?.passwordHash ?? null).toBeNull();
+  });
+
+  it("links an existing password account without changing its role", async () => {
+    const existing = await prisma.user.create({
+      data: {
+        email: "google.user@example.test",
+        name: "Agency Owner",
+        role: "AGENCY",
+      },
+    });
+
+    const account = await oauthAccounts.resolveSupabaseOAuthAccount(identity);
+
+    expect(account).toMatchObject({
+      id: existing.id,
+      role: "AGENCY",
+      name: "Agency Owner",
+    });
+    const stored = await prisma.user.findUnique({ where: { id: existing.id } });
+    expect(stored?.supabaseUserId).toBe("supabase-user-1");
+    // Google proved the address, so the account no longer waits for its link.
+    expect(stored?.emailVerified).toBeInstanceOf(Date);
+  });
+
+  it("refuses to replace a different Supabase identity", async () => {
+    await prisma.user.create({
+      data: {
+        email: "google.user@example.test",
+        supabaseUserId: "someone-else",
+      },
+    });
+
+    await expect(
+      oauthAccounts.resolveSupabaseOAuthAccount(identity),
+    ).resolves.toBeNull();
+  });
+
+  it("leaves an unconfirmed identity unverified", async () => {
+    const account = await oauthAccounts.resolveSupabaseOAuthAccount({
+      ...identity,
+      emailConfirmed: false,
+    });
+
+    expect(account).not.toBeNull();
+    const stored = await prisma.user.findUnique({
+      where: { email: "google.user@example.test" },
+    });
+    expect(stored?.emailVerified).toBeNull();
+  });
+
+  it("keeps the username, password hash and agency of a linked account", async () => {
+    const owner = await prisma.user.create({
+      data: {
+        email: "google.user@example.test",
+        name: "Agency Owner",
+        role: "AGENCY",
+        username: "attheagency",
+        passwordHash: await hash(password, 12),
+      },
+    });
+    const agency = await prisma.agency.create({
+      data: {
+        ownerId: owner.id,
+        name: "The Agency",
+        slug: "the-agency-oauth",
+        description: "Agency description",
+        address: "1 Test Street",
+        city: "Singapore",
+        province: "Singapore",
+        phone: "+65 6000 0000",
+        email: "hello@example.test",
+        services: ["Transfer maid"],
+        nationalitiesServed: ["Filipino"],
+        languages: ["English"],
+      },
+    });
+
+    const account = await oauthAccounts.resolveSupabaseOAuthAccount(identity);
+
+    expect(account).toMatchObject({
+      id: owner.id,
+      role: "AGENCY",
+      name: "Agency Owner",
+    });
+    const stored = await prisma.user.findUnique({ where: { id: owner.id } });
+    expect(stored?.username).toBe("attheagency");
+    expect(stored?.passwordHash).toBe(owner.passwordHash);
+    // Linking links the existing profile; it must not detach the agency.
+    const linked = await prisma.agency.findUnique({ where: { id: agency.id } });
+    expect(linked?.ownerId).toBe(owner.id);
+  });
+});
+
+describe("supabase api key selection", () => {
+  it("uses the publishable key without sending it as a bearer token", async () => {
+    configureSupabase({
+      SUPABASE_ANON_KEY: undefined,
+      SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
+    });
+    const calls = stubFetch([
+      { status: 200, body: { user: { id: "auth-user-1" } } },
+    ]);
+
+    await expect(
+      supabasePasswordGrant({ email: "employer@example.test", password }),
+    ).resolves.toEqual({ ok: true, userId: "auth-user-1" });
+
+    expect(headersOf(calls[0]).apikey).toBe("sb_publishable_test");
+    // A publishable key is not a session token; GoTrue rejects it as a bearer.
+    expect(headersOf(calls[0]).Authorization).toBeUndefined();
+  });
+
+  it("prefers the public key over the service-role key for sign-in", async () => {
+    const calls = stubFetch([
+      { status: 200, body: { user: { id: "auth-user-1" } } },
+    ]);
+
+    await supabasePasswordGrant({ email: "employer@example.test", password });
+
+    expect(headersOf(calls[0]).apikey).toBe("anon-key");
+    expect(headersOf(calls[0]).Authorization).toBe("Bearer anon-key");
+  });
+
+  it("keeps the Admin API on the service-role key", async () => {
+    const calls = stubFetch([{ status: 200, body: { id: "auth-user-1" } }]);
+
+    await supabaseCreateUser({ email: "employer@example.test", password });
+
+    expect(headersOf(calls[0]).apikey).toBe("service-role-key");
+  });
+
+  it("still signs in when only the service-role key is configured", async () => {
+    // Non-breaking fallback for a deployment that has not added the public key
+    // yet; it logs once so the operator can fix the configuration.
+    configureSupabase({ SUPABASE_ANON_KEY: undefined });
+    const calls = stubFetch([
+      { status: 200, body: { user: { id: "auth-user-1" } } },
+    ]);
+
+    await expect(
+      supabasePasswordGrant({ email: "employer@example.test", password }),
+    ).resolves.toEqual({ ok: true, userId: "auth-user-1" });
+
+    expect(headersOf(calls[0]).apikey).toBe("service-role-key");
+  });
+});
+
+describe("supabase oauth callback url", () => {
+  const keys = ["NEXT_PUBLIC_SITE_URL", "NEXTAUTH_URL", "AUTH_URL"] as const;
+  const saved = Object.fromEntries(
+    keys.map((key) => [key, process.env[key]]),
+  ) as Record<(typeof keys)[number], string | undefined>;
+  const request = new Request(
+    "https://staging.findmaids.test/api/auth/supabase/google",
+  );
+
+  afterEach(() => {
+    for (const key of keys) {
+      const value = saved[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  it("uses the runtime site URL instead of the request origin", () => {
+    for (const key of keys) delete process.env[key];
+    process.env.NEXT_PUBLIC_SITE_URL = "https://findmaids.test";
+    expect(supabaseOAuthCallbackUrl(request)).toBe(
+      "https://findmaids.test/api/auth/supabase/callback",
+    );
+  });
+
+  it("falls back to the request origin when nothing is configured", () => {
+    for (const key of keys) delete process.env[key];
+    expect(supabaseOAuthCallbackUrl(request)).toBe(
+      "https://staging.findmaids.test/api/auth/supabase/callback",
+    );
+  });
+
+  it("ignores a malformed configured value", () => {
+    for (const key of keys) delete process.env[key];
+    process.env.NEXT_PUBLIC_SITE_URL = "not-a-url";
+    expect(supabaseOAuthCallbackUrl(request)).toBe(
+      "https://staging.findmaids.test/api/auth/supabase/callback",
+    );
   });
 });

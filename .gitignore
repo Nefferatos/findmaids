@@ -70,3 +70,9 @@ yarn-error.log*
 /migration/
 /.tsupgrader/
 .env.deploybak
+
+# local deploy/tail/debug logs (untracked run artefacts)
+*.log
+*.out
+*.err
+.git-commit-msg*.txt

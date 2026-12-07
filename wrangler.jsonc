@@ -75,7 +75,8 @@
     "SUPABASE_MEDIA_BUCKET": "findmaids-media",
     "SUPABASE_PRIVATE_BUCKET": "findmaids-private",
     "AUTH_TRUST_HOST": "true",
-    "NEXT_PUBLIC_GOOGLE_AUTH_ENABLED": "false",
+    "NEXT_PUBLIC_GOOGLE_AUTH_ENABLED": "true",
+    "NEXT_PUBLIC_FACEBOOK_AUTH_ENABLED": "false",
     "BUSINESS_COUNTRY": "SG",
     "MANUAL_BANK_TRANSFER_ENABLED": "false",
     "LEAD_CAP_MODE": "DELIVER_ALL",
@@ -84,7 +85,6 @@
     "AI_PROVIDER": "mock",
     "AI_MODEL": "mock",
     "PAYMENT_PROVIDER": "mock",
-    "EMAIL_DELIVERY_DISABLED": "true",
     "LOG_LEVEL": "info",
   },
 }

@@ -153,13 +153,21 @@ export async function PATCH(request: Request) {
     );
   const existing = await prisma.enquiry.findFirst({
     where: agencyScopedWhere(agency.id, { id: parsed.data.id }),
-    select: { id: true, status: true, privateNotes: true, firstRespondedAt: true },
+    select: {
+      id: true,
+      status: true,
+      privateNotes: true,
+      firstRespondedAt: true,
+    },
   });
   if (!existing)
     return NextResponse.json({ error: "Lead not found." }, { status: 404 });
   const allowance = await getAgencyLeadAllowance(agency.id);
   if (allowance.lockedIds.has(existing.id))
-    return NextResponse.json({ error: "Upgrade to unlock this lead before updating it." }, { status: 403 });
+    return NextResponse.json(
+      { error: "Upgrade to unlock this lead before updating it." },
+      { status: 403 },
+    );
   const firstResponseAction = shouldSetFirstRespondedAt({
     previousStatus: existing.status,
     nextStatus: parsed.data.status,

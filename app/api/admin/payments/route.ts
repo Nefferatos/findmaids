@@ -313,9 +313,10 @@ export async function POST(request: Request) {
         paidAt,
       },
     });
-    const endDate = payment.prorated && payment.subscription.endDate
-      ? payment.subscription.endDate
-      : new Date(paidAt);
+    const endDate =
+      payment.prorated && payment.subscription.endDate
+        ? payment.subscription.endDate
+        : new Date(paidAt);
     if (!(payment.prorated && payment.subscription.endDate)) {
       if (payment.billingPeriod === "YEARLY")
         endDate.setUTCFullYear(endDate.getUTCFullYear() + 1);
@@ -345,7 +346,11 @@ export async function POST(request: Request) {
     const placements = payment.subscription.plan.name
       .toLowerCase()
       .includes("platinum")
-      ? [AdPlacementType.FEATURED, AdPlacementType.HOMEPAGE, AdPlacementType.CATEGORY_TOP]
+      ? [
+          AdPlacementType.FEATURED,
+          AdPlacementType.HOMEPAGE,
+          AdPlacementType.CATEGORY_TOP,
+        ]
       : Array.from(
           { length: payment.subscription.plan.featuredSlots },
           () => AdPlacementType.FEATURED,

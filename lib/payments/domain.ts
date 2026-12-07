@@ -52,5 +52,3 @@ export function checkLeadLimit(
     remaining: Math.max(0, limit - acceptedThisPeriod),
   };
 }
-
-

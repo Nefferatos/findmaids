@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 export function PlanEditor({
   initialPlans,
@@ -165,6 +166,7 @@ export function AdminUserTable({
 }) {
   const [users, setUsers] = useState(initialUsers);
   const [message, setMessage] = useState("");
+  const router = useRouter();
   async function update(userId: string, values: Record<string, unknown>) {
     const response = await fetch("/api/admin/users", {
       method: "PATCH",
@@ -210,7 +212,10 @@ export function AdminUserTable({
       setMessage(result.error);
       return;
     }
-    window.location.assign("/agency");
+    // The impersonation cookie is set server-side, so re-fetch the agency area
+    // instead of doing a full page load.
+    router.push("/agency");
+    router.refresh();
   }
   return (
     <section className="rounded-md border bg-white">

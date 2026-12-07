@@ -5,7 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import type { MaidSearchMaid } from "@/lib/maid-search";
 import { maidInitials } from "@/lib/maid-photo";
+import { MaidName, PhotoLockOverlay, useUnlocked } from "@/components/maid-privacy";
 import { MAID_STATUS_LABELS } from "@/lib/maid-search-options";
+import { ShortlistHeart } from "@/components/maid-profile/action-buttons";
 
 const tagStyles: Record<"Featured" | "New", string> = {
   Featured: "fm-maid-tag--featured",
@@ -23,6 +25,7 @@ const tagStyles: Record<"Featured" | "New", string> = {
 export function MaidResultCard({ maid }: { maid: MaidSearchMaid }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   const showPhoto = Boolean(maid.photoUrl) && !photoFailed;
+  const unlocked = useUnlocked();
   const href = `/maids/${maid.id}`;
   const nationality = maid.nationality.replace(/\s*maid$/i, "").trim();
   const skills = maid.duties.filter(Boolean).slice(0, 3);
@@ -33,7 +36,7 @@ export function MaidResultCard({ maid }: { maid: MaidSearchMaid }) {
       <div className="fm-maid-photo">
         <Link
           href={href}
-          aria-label={`View ${maid.name}'s maid profile`}
+          aria-label={unlocked ? `View ${maid.name}'s maid profile` : "View maid profile"}
           className="fm-maid-photo-link"
         >
           {showPhoto ? (
@@ -44,12 +47,13 @@ export function MaidResultCard({ maid }: { maid: MaidSearchMaid }) {
               sizes="(min-width: 1024px) 260px, (min-width: 640px) 30vw, 45vw"
               loading="lazy"
               className="fm-maid-photo-img"
+              style={unlocked ? undefined : { filter: "blur(14px)" }}
               onError={() => setPhotoFailed(true)}
               unoptimized
             />
           ) : (
             <span className="fm-maid-photo-placeholder" aria-hidden="true">
-              {maidInitials(maid.name)}
+              {unlocked ? maidInitials(maid.name) : ""}
             </span>
           )}
         </Link>
@@ -67,11 +71,17 @@ export function MaidResultCard({ maid }: { maid: MaidSearchMaid }) {
             </span>
           )}
         </div>
+        <span className="absolute right-2 bottom-2 z-10 rounded-full bg-white/90 p-1">
+          <ShortlistHeart maidId={maid.id} authenticated={unlocked} />
+        </span>
+        {!unlocked && <PhotoLockOverlay />}
       </div>
 
       <div className="fm-maid-body">
-        <h3 className="fm-maid-name" title={maid.name}>
-          <Link href={href}>{maid.name}</Link>
+        <h3 className="fm-maid-name" title={unlocked ? maid.name : "Sign in to view"}>
+          <Link href={href}>
+            <MaidName name={maid.name} />
+          </Link>
         </h3>
         <p className="fm-maid-ref">Ref. {maid.reference}</p>
         <p className="fm-maid-meta">
@@ -87,7 +97,31 @@ export function MaidResultCard({ maid }: { maid: MaidSearchMaid }) {
               {maid.experienceYears === 1 ? "" : "s"} experience
             </li>
           )}
-          {maid.salary !== null && <li>${maid.salary.toLocaleString()}/mo</li>}
+          {!unlocked ? (
+            <li>
+              <Link href="/login" className="text-primary hover:underline">
+                Login to view
+              </Link>
+            </li>
+          ) : maid.salary !== null ? (
+            <li>
+              ${maid.salary.toLocaleString()}/mo
+              {maid.offDayPay && (
+                <span className="text-muted-foreground ml-1 text-xs">
+                  +off-day pay
+                </span>
+              )}
+            </li>
+          ) : (
+            <li>
+              <Link
+                href={`/maids/${maid.id}#enquire`}
+                className="text-primary hover:underline"
+              >
+                Salary on enquiry
+              </Link>
+            </li>
+          )}
         </ul>
 
         {skills.length > 0 && (
@@ -95,6 +129,8 @@ export function MaidResultCard({ maid }: { maid: MaidSearchMaid }) {
             {skills.join(" · ")}
           </p>
         )}
+
+        <p className="text-muted-foreground text-[0.7rem]">{maid.postedLabel}</p>
 
         <div className="fm-maid-footer">
           {maid.agencyName &&

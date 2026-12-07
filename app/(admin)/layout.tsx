@@ -91,7 +91,9 @@ export default async function AdminLayout({
       </aside>
       <main className="min-w-0">
         <div className="flex items-center justify-end border-b bg-white px-4 py-2">
-          <ProfileMenu user={{ name: user.name, email: user.email, role: user.role }} />
+          <ProfileMenu
+            user={{ name: user.name, email: user.email, role: user.role }}
+          />
         </div>
         {children}
       </main>

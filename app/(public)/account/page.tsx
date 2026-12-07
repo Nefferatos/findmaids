@@ -93,9 +93,7 @@ export default async function AccountPage() {
   const services = data?.services.map((entry) => entry.service) ?? [];
   const banners = data?.banners ?? [];
   const recent = data?.recent ?? [];
-  const featured = data?.featured.length
-    ? data.featured
-    : agencies.slice(0, 5);
+  const featured = data?.featured.length ? data.featured : agencies.slice(0, 5);
   const displayName = session.user.name?.trim() || email;
 
   return (
@@ -263,9 +261,7 @@ export default async function AccountPage() {
             <AgencyBannerList banners={banners.slice(3)} limit={2} />
           )}
         </aside>
-
       </div>
     </div>
   );
 }
-

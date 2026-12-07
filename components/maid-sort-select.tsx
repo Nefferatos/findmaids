@@ -10,10 +10,12 @@ import { MAID_SORT_OPTIONS } from "@/lib/maid-search-options";
 export function MaidSortSelect({
   value,
   baseQuery,
+  basePath = "/maids/search",
 }: {
   value: string;
   /** Current filter query string (without the page). */
   baseQuery: string;
+  basePath?: string;
 }) {
   const router = useRouter();
 
@@ -27,7 +29,7 @@ export function MaidSortSelect({
           if (event.target.value === "newest") params.delete("sort");
           else params.set("sort", event.target.value);
           const query = params.toString();
-          router.push(query ? `/maids/search?${query}` : "/maids/search", {
+          router.push(query ? `${basePath}?${query}` : basePath, {
             scroll: false,
           });
         }}

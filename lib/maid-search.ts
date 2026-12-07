@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { publishedMaidWhere } from "@/lib/maids";
 import { sampleAgencyVisibilityWhere } from "@/lib/sample-data";
 import { toHomeMaid, type HomeMaid, type HomeMaidRecord } from "@/lib/home";
+import { readPreferences } from "@/lib/maid-profile";
 
 /**
  * Advanced maid search: query-string parsing and the Prisma where-clause
@@ -595,6 +596,7 @@ export type MaidSearchMaid = HomeMaid & {
   /** Expected salary, falling back to the listed monthly salary. */
   salary: number | null;
   status: string;
+  offDayPay: boolean;
 };
 
 export type MaidSearchResult = {
@@ -617,25 +619,26 @@ function orderByForSort(
   }
 }
 
-function buildMaidSelect(now: Date) {
+function buildMaidSelect(now: Date, authenticated: boolean) {
   return {
     id: true,
     reference: true,
     fullName: true,
     nationality: true,
     age: true,
-    dateOfBirth: true,
+    dateOfBirth: authenticated,
     placementType: true,
-    photoUrl: true,
-    photoUrls: true,
-    photoThumbnailUrls: true,
-    photoPortraitUrls: true,
+    photoUrl: authenticated,
+    photoUrls: authenticated,
+    photoThumbnailUrls: authenticated,
+    photoPortraitUrls: authenticated,
     createdAt: true,
     experienceYears: true,
     duties: true,
     languages: true,
     expectedSalary: true,
     monthlySalary: true,
+    preferences: true,
     status: true,
     agency: {
       select: {
@@ -668,13 +671,18 @@ function toSearchMaid(maid: MaidRow, now: Date): MaidSearchMaid {
     languages: maid.languages ?? [],
     salary: maid.expectedSalary ?? maid.monthlySalary ?? null,
     status: maid.status,
+    offDayPay:
+      readPreferences(maid.preferences).otherInformation[
+        "Willing to work on off-days with compensation?"
+      ] === true,
   };
 }
 
 export async function searchMaids(
   filters: MaidSearchFilters,
-  options?: { page?: number },
+  options?: { page?: number; authenticated?: boolean },
 ): Promise<MaidSearchResult> {
+  const authenticated = options?.authenticated === true;
   const now = new Date();
   const page = Math.max(1, Math.floor(options?.page ?? 1));
   const where = buildMaidSearchWhere(filters, now);
@@ -685,7 +693,7 @@ export async function searchMaids(
     prisma.maid.count({ where }),
     prisma.maid.findMany({
       where,
-      select: buildMaidSelect(now),
+      select: buildMaidSelect(now, authenticated),
       orderBy: orderByForSort(filters.sort),
       skip,
       take,

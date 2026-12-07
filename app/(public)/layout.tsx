@@ -8,7 +8,9 @@ import { MaintenanceBanner } from "@/components/maintenance-banner";
 export default function PublicLayout({ children }: { children: ReactNode }) {
   return (
     <SiteShell>
-      <MaintenanceBanner message={process.env.NEXT_PUBLIC_MAINTENANCE_MESSAGE} />
+      <MaintenanceBanner
+        message={process.env.NEXT_PUBLIC_MAINTENANCE_MESSAGE}
+      />
       {children}
       <ChatWidget />
       <CookieConsent />

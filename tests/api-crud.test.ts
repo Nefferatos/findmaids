@@ -40,7 +40,10 @@ function post(body: unknown, ip = "203.0.113.10") {
   });
 }
 
-async function createAgency(slug = "api-crud-agency", name = "API CRUD Agency") {
+async function createAgency(
+  slug = "api-crud-agency",
+  name = "API CRUD Agency",
+) {
   return prisma.agency.create({
     data: {
       name,

@@ -417,7 +417,11 @@ export async function getFeaturedAgencies(options?: {
         take: 1,
       },
       adPlacements: {
-        where: { status: "ACTIVE", startDate: { lte: now }, endDate: { gte: now } },
+        where: {
+          status: "ACTIVE",
+          startDate: { lte: now },
+          endDate: { gte: now },
+        },
         select: { id: true },
         take: 1,
       },
@@ -435,8 +439,7 @@ export async function getFeaturedAgencies(options?: {
     bannerUrl: bannerUrl(agency.bannerUrl),
     verifiedBadge: agency.verifiedBadge,
     maidCount: agency._count.maids,
-    featured:
-      agency.subscriptions.length > 0 || agency.adPlacements.length > 0,
+    featured: agency.subscriptions.length > 0 || agency.adPlacements.length > 0,
   }));
 
   return orderFeaturedAgencies(agencies).slice(0, limit);

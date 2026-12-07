@@ -171,6 +171,7 @@ model User {
   passwordChangedAt       DateTime?
   notificationPreferences Json?
   agencies                Agency[]
+  shortlists              Shortlist[]
   conversations           Conversation[]
   aiCallLogs              AiCallLog[]
   auditLogs               AuditLog[]
@@ -216,6 +217,9 @@ model Agency {
   contactPerson          String?
   latitude               Float?
   longitude              Float?
+  /** Office opening hours (free text) and one or more branch offices. */
+  openingHours           String?
+  branches               Json?
   phone                  String
   whatsapp               String?
   email                  String
@@ -253,6 +257,7 @@ model Agency {
   aiSettings             AgencyAiSettings?
   knowledgeDocuments     KnowledgeDocument[]
   prospects              Prospect[]
+  savedSearches         SavedSearch[]
   auditLogs              AuditLog[]
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
@@ -311,6 +316,8 @@ model Maid {
   isSample        Boolean    @default(false)
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
+  /** Public profile views, incremented server-side on each detail render. */
+  viewCount       Int        @default(0)
 
   // Full biodata (mirrors the agency CSV import columns). Every field is
   // optional so older rows and quick-entry profiles keep working.
@@ -344,6 +351,9 @@ model Maid {
   offDaysPerMonth     Int?
   foodHandlingPreferences String?
   dietaryRestrictions String?
+
+  enquiries           Enquiry[]
+  shortlists          Shortlist[]
 
   @@unique([agencyId, reference])
   @@index([agencyId, published])
@@ -451,6 +461,9 @@ model Enquiry {
   id                   String        @id @default(cuid())
   agencyId             String
   agency               Agency        @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  /** Optional maid this enquiry is about, set by the maid profile enquiry card. */
+  maidId               String?
+  maid                 Maid?         @relation(fields: [maidId], references: [id], onDelete: SetNull)
   name                 String
   email                String
   phone                String?
@@ -485,6 +498,35 @@ model Enquiry {
   @@index([agencyId, status, createdAt])
   @@index([email])
   @@index([agencyId, createdAt])
+  @@index([maidId])
+}
+
+model Shortlist {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  maidId    String
+  maid      Maid     @relation(fields: [maidId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, maidId])
+  @@index([userId, createdAt])
+  @@index([maidId])
+}
+
+model SavedSearch {
+  id        String   @id @default(cuid())
+  email     String
+  filters   Json
+  agencyId  String?
+  agency    Agency?  @relation(fields: [agencyId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@index([agencyId])
+  @@index([createdAt])
 }
 
 model EmailVerificationToken {

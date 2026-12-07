@@ -4,6 +4,7 @@ import { acquisitionSourceSchema } from "@/lib/attribution";
 export const enquirySubmissionSchema = z
   .object({
     agencyId: z.string().min(1).optional(),
+    maidId: z.string().min(1).optional(),
     allAgencies: z.boolean().optional(),
     name: z.string().trim().min(2).max(100),
     email: z

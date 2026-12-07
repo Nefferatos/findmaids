@@ -5,7 +5,10 @@ export function monthStartUtc(now = new Date()) {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 }
 
-export async function getAgencyLeadAllowance(agencyId: string, now = new Date()) {
+export async function getAgencyLeadAllowance(
+  agencyId: string,
+  now = new Date(),
+) {
   const start = monthStartUtc(now);
   const [subscription, basicPlan, monthlyCount] = await Promise.all([
     prisma.subscription.findFirst({
@@ -25,19 +28,23 @@ export async function getAgencyLeadAllowance(agencyId: string, now = new Date())
     where: { isActive: true, listingPriority: { gt: currentPriority } },
     orderBy: { listingPriority: "asc" },
   });
-  const monthlyLimit = subscription ? subscription.plan.leadLimit : (basicPlan?.leadLimit ?? null);
+  const monthlyLimit = subscription
+    ? subscription.plan.leadLimit
+    : (basicPlan?.leadLimit ?? null);
   const mode = getLeadCapMode();
-  const overLimitCount = monthlyLimit === null ? 0 : Math.max(0, monthlyCount - monthlyLimit);
+  const overLimitCount =
+    monthlyLimit === null ? 0 : Math.max(0, monthlyCount - monthlyLimit);
   const lockedCount = countLockedLeads(mode, monthlyLimit, monthlyCount);
-  const lockedLeads = lockedCount === 0
-    ? []
-    : await prisma.enquiry.findMany({
-        where: { agencyId, createdAt: { gte: start } },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        skip: monthlyLimit ?? 0,
-        take: lockedCount,
-        select: { id: true },
-      });
+  const lockedLeads =
+    lockedCount === 0
+      ? []
+      : await prisma.enquiry.findMany({
+          where: { agencyId, createdAt: { gte: start } },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          skip: monthlyLimit ?? 0,
+          take: lockedCount,
+          select: { id: true },
+        });
   const lockedIds = new Set(lockedLeads.map((lead) => lead.id));
   return {
     mode,

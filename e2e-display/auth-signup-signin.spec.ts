@@ -165,10 +165,17 @@ test("agency sign-up creates an onboarding draft and signs in as an agency", asy
   expect(verification.status()).toBe(307);
   expect(verification.headers()["location"]).toContain("/agency/onboarding");
 
+  let sessionLookups = 0;
+  page.on("request", (authRequest) => {
+    if (new URL(authRequest.url()).pathname === "/api/auth/session")
+      sessionLookups += 1;
+  });
   await page.goto("/login");
   await page.getByLabel("Email").fill(agencyEmail);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL(/\/agency(\/onboarding)?$/, { timeout: 60_000 });
+  expect(sessionLookups).toBe(0);
   // An agency owner lands in the agency area. Until an Agency row exists that
   // is the onboarding wizard.
   await expect(page).toHaveURL(/\/agency(\/onboarding)?$/);

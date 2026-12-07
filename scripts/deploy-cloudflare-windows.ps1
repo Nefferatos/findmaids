@@ -168,13 +168,24 @@ if (-not $SkipNextBuild) {
 
     try {
         # NEXT_PUBLIC_* values are inlined into the client bundle at build time,
-        # and .env is parked for this build, so mirror the wrangler vars into the
-        # build environment (otherwise canonical URLs fall back to localhost).
-        $siteUrl = (& node (Join-Path $repoRoot 'scripts/wrangler-var.mjs') $configPath 'vars.NEXT_PUBLIC_SITE_URL').Trim()
-        if ($siteUrl) {
-            $env:NEXT_PUBLIC_SITE_URL = $siteUrl
-            $env:NEXTAUTH_URL = $siteUrl
-            Write-Host "[deploy] NEXT_PUBLIC_SITE_URL=$siteUrl" -ForegroundColor DarkGray
+        # and .env is parked for this build, so mirror every NEXT_PUBLIC var from
+        # the wrangler config into the build environment (otherwise canonical URLs
+        # fall back to localhost and feature flags such as Google sign-in bake off).
+        $nextPublicVars = @(
+            'NEXT_PUBLIC_SITE_URL',
+            'NEXT_PUBLIC_GOOGLE_AUTH_ENABLED'
+        )
+        foreach ($key in $nextPublicVars) {
+            $value = (& node (Join-Path $repoRoot 'scripts/wrangler-var.mjs') $configPath "vars.$key").Trim()
+            if ($value -ne '') {
+                Set-Item -Path "Env:$key" -Value $value
+                Write-Host "[deploy] $key=$value" -ForegroundColor DarkGray
+            }
+        }
+        # NEXTAUTH_URL must match the public origin so login redirects and cookies
+        # use the same origin.
+        if ($env:NEXT_PUBLIC_SITE_URL) {
+            $env:NEXTAUTH_URL = $env:NEXT_PUBLIC_SITE_URL
         }
 
         Write-Host '[deploy] next build + OpenNext build (this takes several minutes)...' -ForegroundColor Cyan

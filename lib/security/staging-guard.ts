@@ -4,7 +4,12 @@ type Env = Record<string, string | undefined>;
 export type GuardResult = { ok: boolean; reason?: string };
 
 const allowedEnvs = new Set(["staging", "test"]);
-const forbiddenRefs = new Set(["postgres", "localhost", "supabase", "findmaids"]);
+const forbiddenRefs = new Set([
+  "postgres",
+  "localhost",
+  "supabase",
+  "findmaids",
+]);
 const minRefLength = 6;
 
 export class StagingGuardError extends Error {
@@ -19,7 +24,13 @@ function urlContainsRef(value: string | undefined, ref: string) {
   if (!value) return false;
   try {
     const url = new URL(value);
-    const haystack = [url.hostname, decodeURIComponent(url.username), decodeURIComponent(url.pathname)].join(" ").toLowerCase();
+    const haystack = [
+      url.hostname,
+      decodeURIComponent(url.username),
+      decodeURIComponent(url.pathname),
+    ]
+      .join(" ")
+      .toLowerCase();
     return haystack.includes(ref.toLowerCase());
   } catch {
     return false;
@@ -33,12 +44,25 @@ export function checkStagingWriteGuard(env: Env = process.env): GuardResult {
     return { ok: false, reason: "NODE_ENV=production is never allowed." };
   const ref = env.STAGING_PROJECT_REF?.trim();
   if (!ref) return { ok: false, reason: "STAGING_PROJECT_REF is not set." };
-  if (ref.startsWith("PASTE_") || ref.length < minRefLength || forbiddenRefs.has(ref.toLowerCase()))
-    return { ok: false, reason: "STAGING_PROJECT_REF is a placeholder or too generic." };
+  if (
+    ref.startsWith("PASTE_") ||
+    ref.length < minRefLength ||
+    forbiddenRefs.has(ref.toLowerCase())
+  )
+    return {
+      ok: false,
+      reason: "STAGING_PROJECT_REF is a placeholder or too generic.",
+    };
   if (!urlContainsRef(env.DATABASE_URL, ref))
-    return { ok: false, reason: "STAGING_PROJECT_REF does not appear in DATABASE_URL." };
+    return {
+      ok: false,
+      reason: "STAGING_PROJECT_REF does not appear in DATABASE_URL.",
+    };
   if (!urlContainsRef(env.DIRECT_URL, ref))
-    return { ok: false, reason: "STAGING_PROJECT_REF does not appear in DIRECT_URL." };
+    return {
+      ok: false,
+      reason: "STAGING_PROJECT_REF does not appear in DIRECT_URL.",
+    };
   return { ok: true };
 }
 

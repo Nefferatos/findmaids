@@ -42,7 +42,10 @@ export function DataUnavailable({
           >
             {backLabel}
           </Link>
-          <Link href="/contact" className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border)] px-4 text-sm font-bold">
+          <Link
+            href="/contact"
+            className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border)] px-4 text-sm font-bold"
+          >
             Contact us
           </Link>
         </div>

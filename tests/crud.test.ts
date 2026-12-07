@@ -51,7 +51,10 @@ async function createAgency(overrides: Record<string, unknown> = {}) {
   });
 }
 
-async function createMaid(agencyId: string, overrides: Record<string, unknown> = {}) {
+async function createMaid(
+  agencyId: string,
+  overrides: Record<string, unknown> = {},
+) {
   return prisma.maid.create({
     data: {
       agencyId,
@@ -112,7 +115,9 @@ describe("user CRUD", () => {
     expect(updated.emailVerified).toBeInstanceOf(Date);
 
     await prisma.user.delete({ where: { id: created.id } });
-    expect(await prisma.user.findUnique({ where: { id: created.id } })).toBeNull();
+    expect(
+      await prisma.user.findUnique({ where: { id: created.id } }),
+    ).toBeNull();
     expect(await prisma.user.count()).toBe(0);
   });
 });
@@ -162,7 +167,9 @@ describe("agency CRUD", () => {
     await prisma.agency.delete({ where: { id: first.id } });
     expect(await prisma.agency.count()).toBe(1);
     const remaining = await prisma.agency.findMany({});
-    expect(remaining.map((agency) => agency.slug)).toEqual(["crud-agency-delta"]);
+    expect(remaining.map((agency) => agency.slug)).toEqual([
+      "crud-agency-delta",
+    ]);
   });
 });
 
@@ -432,5 +439,3 @@ describe("directory read path", () => {
     }
   });
 });
-
-

@@ -43,7 +43,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Lead not found." }, { status: 404 });
   const allowance = await getAgencyLeadAllowance(agency.id);
   if (allowance.lockedIds.has(enquiry.id))
-    return NextResponse.json({ error: "Upgrade to unlock this lead before replying." }, { status: 403 });
+    return NextResponse.json(
+      { error: "Upgrade to unlock this lead before replying." },
+      { status: 403 },
+    );
   await sendEmail(
     enquiry.email,
     `Reply from ${agency.name}`,

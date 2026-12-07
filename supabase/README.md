@@ -14,14 +14,14 @@ Use the individual files below only when you want to apply one step at a time.
 
 ## Run order (individual files)
 
-| # | File | What it does | Safe to re-run |
-|---|------|--------------|----------------|
-| 1 | `staging-setup.sql` | Full schema, RLS, storage buckets. **Only on an empty project** — it aborts if the schema already exists. | No (guarded) |
-| 2 | `002-maids-table.sql` | Adds the `MaidStatus` enum, the `Maid` table, its indexes, FK and RLS. Run this on any project that was created before maid profiles existed. | Yes |
-| 3 | `003-reference-data.sql` | The data the app needs to run: 3 plans (Basic Free / Gold / Platinum), the platform FAQ entry and the 4 AI feature flags (disabled). | Yes |
-| 4 | `004-sample-data.sql` | 5 demonstration agencies + 15 maid profiles + 5 reviews, so the site can be shown with realistic content. | Yes |
-| 5 | `010-tag-test-data.sql` | Tags test/demo agencies that other seeds or E2E runs already wrote into this database, so the live site hides them while localhost keeps showing them. Nothing is deleted. | Yes |
-| 6 | `009-remove-sample-data.sql` | Deletes every sample/test agency and sample maid before launch (any row the live site hides). | Yes |
+| #   | File                         | What it does                                                                                                                                                               | Safe to re-run |
+| --- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| 1   | `staging-setup.sql`          | Full schema, RLS, storage buckets. **Only on an empty project** — it aborts if the schema already exists.                                                                  | No (guarded)   |
+| 2   | `002-maids-table.sql`        | Adds the `MaidStatus` enum, the `Maid` table, its indexes, FK and RLS. Run this on any project that was created before maid profiles existed.                              | Yes            |
+| 3   | `003-reference-data.sql`     | The data the app needs to run: 3 plans (Basic Free / Gold / Platinum), the platform FAQ entry and the 4 AI feature flags (disabled).                                       | Yes            |
+| 4   | `004-sample-data.sql`        | 5 demonstration agencies + 15 maid profiles + 5 reviews, so the site can be shown with realistic content.                                                                  | Yes            |
+| 5   | `010-tag-test-data.sql`      | Tags test/demo agencies that other seeds or E2E runs already wrote into this database, so the live site hides them while localhost keeps showing them. Nothing is deleted. | Yes            |
+| 6   | `009-remove-sample-data.sql` | Deletes every sample/test agency and sample maid before launch (any row the live site hides).                                                                              | Yes            |
 
 If your project already has the original schema, just run **2 → 3 → 4** in that
 order.
@@ -31,9 +31,9 @@ order.
 Rows written by the sample SQL, the seeds and the E2E suites are tagged in the
 database:
 
-* agencies → `"adminNote" = 'findmaids:sample-data'` (older seeds used
+- agencies → `"adminNote" = 'findmaids:sample-data'` (older seeds used
   `demo:homepage-banner`, `demo:*` or nothing at all)
-* maids → `"isSample" = true`
+- maids → `"isSample" = true`
 
 `lib/sample-data.ts` → `sampleDataEnabled()` decides whether the app may show
 them, and the filter is applied to every public query: directory search, homepage
@@ -47,12 +47,12 @@ reserved `.test` TLD, or when its **licence number** starts with `TEST`/`E2E`.
 That is the safety net for rows already in a shared database — run
 `010-tag-test-data.sql` to stamp the marker on them properly.
 
-| Runner | Samples shown? |
-|---|---|
-| `npm run dev` (localhost) | **yes** |
-| `npm run build && npm start` (local production build) | no |
+| Runner                                                                                               | Samples shown?                            |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `npm run dev` (localhost)                                                                            | **yes**                                   |
+| `npm run build && npm start` (local production build)                                                | no                                        |
 | Cloudflare / Vercel production (`APP_ENV`, `VERCEL_ENV`, `CF_PAGES` or `ENVIRONMENT` = `production`) | **no — always**, even with the flag below |
-| Staging/preview deployment with `SHOW_SAMPLE_DATA=true` | yes (explicit demo opt-in) |
+| Staging/preview deployment with `SHOW_SAMPLE_DATA=true`                                              | yes (explicit demo opt-in)                |
 
 `wrangler.jsonc` sets `APP_ENV=production` **and** `SHOW_SAMPLE_DATA=false`, so
 the deployed Worker can never render test rows. `NODE_ENV` is baked in as
@@ -73,10 +73,10 @@ your SQL Editor session uses — on Supabase that is **`public`**.
 The app puts `?schema=…` on the connection string (`lib/prisma.ts`), defaulting
 to a schema named `findmaids`. Make the two agree:
 
-* Tables in `public` (the normal Supabase result of `staging-setup.sql`) →
+- Tables in `public` (the normal Supabase result of `staging-setup.sql`) →
   use a connection string that ends with `?schema=public`, or set
   `DATABASE_SCHEMA=public`.
-* A dedicated schema → run `CREATE SCHEMA IF NOT EXISTS findmaids;` and
+- A dedicated schema → run `CREATE SCHEMA IF NOT EXISTS findmaids;` and
   `SET search_path TO findmaids;` at the top of the editor before pasting, and
   leave the app default (`findmaids`) alone.
 
@@ -85,13 +85,13 @@ so `DATABASE_URL` must point at `127.0.0.1:5432` (or change the published port).
 
 ## Seeing the samples in the app
 
-| Where | What you see | Needs the SQL? |
-|---|---|---|
-| `/sample/agency-dashboard` | Agency workspace preview + 9-maid roster. Uses built-in demo data in `lib/demo-listings.ts`. | No — works with no database at all |
-| `/sample/maids`, `/sample/agencies` | Fictional profile/layout samples | No |
-| `/`, `/agencies` | The 5 agency rows from `004` (grouped by nationality) | Yes |
-| `/agencies/harbourlight-home-support` | That agency's 3 maid profiles (S-101…S-103) | Yes |
-| `/agency/dashboard` (real agency area) | Overview, leads, billing, analytics for the sample agency | Yes, plus `npm run seed:sample-workspace` |
+| Where                                  | What you see                                                                                 | Needs the SQL?                            |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `/sample/agency-dashboard`             | Agency workspace preview + 9-maid roster. Uses built-in demo data in `lib/demo-listings.ts`. | No — works with no database at all        |
+| `/sample/maids`, `/sample/agencies`    | Fictional profile/layout samples                                                             | No                                        |
+| `/`, `/agencies`                       | The 5 agency rows from `004` (grouped by nationality)                                        | Yes                                       |
+| `/agencies/harbourlight-home-support`  | That agency's 3 maid profiles (S-101…S-103)                                                  | Yes                                       |
+| `/agency/dashboard` (real agency area) | Overview, leads, billing, analytics for the sample agency                                    | Yes, plus `npm run seed:sample-workspace` |
 
 ### Real agency dashboard demo (login)
 

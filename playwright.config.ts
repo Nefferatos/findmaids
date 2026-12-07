@@ -29,12 +29,20 @@ function hostOf(value: string | undefined): string | null {
 function e2eTargetProblems(): string[] {
   const problems: string[] = [];
   const dbHost = hostOf(process.env.DIRECT_URL ?? process.env.DATABASE_URL);
-  if (dbHost && !localHosts.has(dbHost) && process.env.E2E_ALLOW_REMOTE_DB !== "1")
+  if (
+    dbHost &&
+    !localHosts.has(dbHost) &&
+    process.env.E2E_ALLOW_REMOTE_DB !== "1"
+  )
     problems.push(
       `database host "${dbHost}" is not local — set E2E_ALLOW_REMOTE_DB=1 only for a disposable staging database`,
     );
   const appHost = hostOf(process.env.PLAYWRIGHT_BASE_URL);
-  if (appHost && !localHosts.has(appHost) && process.env.E2E_ALLOW_REMOTE_URL !== "1")
+  if (
+    appHost &&
+    !localHosts.has(appHost) &&
+    process.env.E2E_ALLOW_REMOTE_URL !== "1"
+  )
     problems.push(
       `PLAYWRIGHT_BASE_URL host "${appHost}" is not local — set E2E_ALLOW_REMOTE_URL=1 only for a disposable deploy preview`,
     );

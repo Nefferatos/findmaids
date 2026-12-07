@@ -11,7 +11,8 @@ export const mockAgencies = [
     city: "Singapore",
     address: "10 Anson Road, #20-01, International Plaza, Singapore 079903",
     website: "https://techsolutions.com.sg",
-    description: "Full-service technology recruitment agency specializing in IT professionals for Singapore's dynamic tech sector.",
+    description:
+      "Full-service technology recruitment agency specializing in IT professionals for Singapore's dynamic tech sector.",
     categories: ["IT", "Software", "Engineering", "Consulting"],
     benefits: ["Health Insurance", "Professional Development", "Flexible Work"],
     reviewCount: 47,
@@ -28,9 +29,14 @@ export const mockAgencies = [
     city: "Singapore",
     address: "150 Robinson Road, #12-01, UOB Plaza One, Singapore 068916",
     website: "https://greencare.com.sg",
-    description: "Exclusive bilingual (English & Mandarin) placement agency for healthcare and social care professionals across Singapore.",
+    description:
+      "Exclusive bilingual (English & Mandarin) placement agency for healthcare and social care professionals across Singapore.",
     categories: ["Healthcare", "Caregiving", "Nursing", "Social Work"],
-    benefits: ["Transportation Allowance", "Flexible Scheduling", "24/7 Support"],
+    benefits: [
+      "Transportation Allowance",
+      "Flexible Scheduling",
+      "24/7 Support",
+    ],
     reviewCount: 32,
     rating: 4.9,
     verified: true,
@@ -45,9 +51,14 @@ export const mockAgencies = [
     city: "Singapore",
     address: "80 Robinson Road, #10-01, PLQ1, Singapore 068898",
     website: "https://tau.com.sg",
-    description: "Premier travel agency offering comprehensive service for tourists, migrants, and business travelers in Singapore.",
+    description:
+      "Premier travel agency offering comprehensive service for tourists, migrants, and business travelers in Singapore.",
     categories: ["Hospitality", "Leisure", "Tourism", "Airport Transfer"],
-    benefits: ["Priority Customer Service", "Loyalty Program", "Corporate Packages"],
+    benefits: [
+      "Priority Customer Service",
+      "Loyalty Program",
+      "Corporate Packages",
+    ],
     reviewCount: 156,
     rating: 4.7,
     verified: true,
@@ -62,7 +73,8 @@ export const mockLeads = [
     name: "John Tan",
     email: "john.tan@example.com",
     phone: "+65 9123 4567",
-    message: "I'm looking for a software developer with 5+ years of React experience for our client's e-commerce platform.",
+    message:
+      "I'm looking for a software developer with 5+ years of React experience for our client's e-commerce platform.",
     status: "NEW",
     source: "Website Inquiry",
     createdAt: new Date("2024-11-01"),
@@ -73,7 +85,8 @@ export const mockLeads = [
     name: "Maria Tan",
     email: "maria.tan@healthcare.sg",
     phone: "+65 9234 5678",
-    message: "Need 2 nurses for temporary assignment in a private hospital in Singapore.",
+    message:
+      "Need 2 nurses for temporary assignment in a private hospital in Singapore.",
     status: "CONTACTED",
     source: "Referral",
     createdAt: new Date("2024-11-02"),
@@ -84,7 +97,8 @@ export const mockLeads = [
     name: "David Lim",
     email: "david.lim@travel.com",
     phone: "+65 9345 6789",
-    message: "Searching for English-speaking tour guide for group of 10 tourists visiting in December.",
+    message:
+      "Searching for English-speaking tour guide for group of 10 tourists visiting in December.",
     status: "QUALIFIED",
     source: "Enquiry Form",
     createdAt: new Date("2024-11-03"),

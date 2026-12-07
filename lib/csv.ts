@@ -22,14 +22,22 @@ export function parseCsvLine(line: string) {
 }
 
 export function parseCsv(text: string, maxRows = 500) {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.length > 0);
+  const lines = text
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .filter((line) => line.length > 0);
   if (lines.length < 2 || lines.length > maxRows + 1)
     throw new Error(`CSV must contain a header and at most ${maxRows} rows.`);
   const headers = parseCsvLine(lines[0]).map((header) => header.trim());
   return lines.slice(1).map((line) => {
     const values = parseCsvLine(line);
-    if (values.length !== headers.length) throw new Error("CSV row has a different number of columns than the header.");
-    return Object.fromEntries(headers.map((header, index) => [header, values[index]]));
+    if (values.length !== headers.length)
+      throw new Error(
+        "CSV row has a different number of columns than the header.",
+      );
+    return Object.fromEntries(
+      headers.map((header, index) => [header, values[index]]),
+    );
   });
 }
 

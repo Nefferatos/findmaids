@@ -27,7 +27,12 @@ const navigation: {
   { label: "Join as Maid Agency", href: "/advertise", emphasized: true },
 ] as const;
 
-export function SiteHeader({ user: providedUser }: { user?: ProfileUser | null }) {
+export function SiteHeader({
+  user: providedUser,
+}: {
+  user?: ProfileUser | null;
+}) {
+  const pathname = usePathname();
   // The public shell renders this header without reading the session server
   // side (doing that made every page dynamic). When no user is passed in, the
   // signed-in state is resolved after hydration so static pages stay static
@@ -35,9 +40,20 @@ export function SiteHeader({ user: providedUser }: { user?: ProfileUser | null }
   const [user, setUser] = useState<ProfileUser | null>(providedUser ?? null);
 
   useEffect(() => {
-    if (providedUser !== undefined) return;
+    // Auth.js session responses can issue a CSRF cookie. Avoid racing that
+    // response against the CSRF-protected sign-in request on auth flow pages.
+    const isAuthFlow =
+      pathname === "/login" ||
+      pathname === "/register" ||
+      pathname.startsWith("/auth/");
+    if (providedUser !== undefined || isAuthFlow) return;
+
     let cancelled = false;
-    fetch("/api/auth/session", { headers: { accept: "application/json" } })
+    const controller = new AbortController();
+    fetch("/api/auth/session", {
+      headers: { accept: "application/json" },
+      signal: controller.signal,
+    })
       .then((response) => (response.ok ? response.json() : null))
       .then((session) => {
         if (cancelled) return;
@@ -48,8 +64,9 @@ export function SiteHeader({ user: providedUser }: { user?: ProfileUser | null }
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [providedUser]);
+  }, [pathname, providedUser]);
 
   return (
     <header className="site-header border-b">

@@ -153,10 +153,14 @@ export function FeaturedAgencyTile({
     .join("");
   const location = [agency.city, agency.province]
     .map((part) => part?.trim())
-    .filter((part, index, list) => Boolean(part) && list.indexOf(part) === index)
+    .filter(
+      (part, index, list) => Boolean(part) && list.indexOf(part) === index,
+    )
     .join(", ");
   const maidLabel =
-    agency.maidCount === 1 ? "1 maid profile" : `${agency.maidCount} maid profiles`;
+    agency.maidCount === 1
+      ? "1 maid profile"
+      : `${agency.maidCount} maid profiles`;
   const mediaClass =
     variant === "grid"
       ? "relative flex aspect-[700/90] w-full items-center gap-3 overflow-hidden rounded-lg bg-[var(--muted)] px-4"
@@ -213,7 +217,7 @@ export function FeaturedAgencyTile({
         <Link
           href={href}
           aria-label={label}
-          className="hover:text-[var(--primary)] truncate text-xs font-bold hover:underline"
+          className="truncate text-xs font-bold hover:text-[var(--primary)] hover:underline"
         >
           {agency.name}
         </Link>

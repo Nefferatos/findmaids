@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
+import { resolvePostLoginPath } from "@/lib/auth-client";
 import { safeInternalPath } from "@/lib/security/safe-redirect";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Turnstile } from "@marsidev/react-turnstile";
@@ -25,23 +26,50 @@ function Status({ state }: { state: FormState }) {
 const inputClass =
   "mt-1 block min-h-11 w-full rounded-md border bg-white px-3 py-2 text-base";
 
+/**
+ * Google is hosted by Supabase (Authentication > Providers > Google), so the
+ * button is a full-page link into `/api/auth/supabase/google`. The flag is a
+ * build-time `NEXT_PUBLIC_*` value because this is a client component.
+ */
+const googleAuthEnabled =
+  process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
+
+/** `?error=` values produced by the auth routes and the middleware. */
+const loginErrorMessages: Record<string, string> = {
+  account_disabled: "This account has been disabled. Contact support for help.",
+  mfa_required:
+    "Administrators with two-factor authentication must use the password form and its authenticator code.",
+  oauth_failed: "Google sign-in did not complete. Please try again.",
+  oauth_unavailable:
+    "Google sign-in is not available right now. Use your email and password.",
+};
+
+function googleHref(callbackUrl: string) {
+  return callbackUrl
+    ? `/api/auth/supabase/google?next=${encodeURIComponent(callbackUrl)}`
+    : "/api/auth/supabase/google";
+}
+
 export function LoginForm() {
   const router = useRouter();
   const search = useSearchParams();
-  const [state, setState] = useState<FormState>({ message: "", error: false });
+  const errorCode = search.get("error") ?? "";
+  const [state, setState] = useState<FormState>(() => ({
+    message: loginErrorMessages[errorCode] ?? "",
+    error: Boolean(errorCode),
+  }));
   // Only same-site paths are accepted, so `?callbackUrl=https://evil.example` cannot
   // turn a successful login into an open redirect.
   const requestedCallback = safeInternalPath(search.get("callbackUrl"), "");
-  const callbackUrl = requestedCallback || "/";
 
   async function submit(formData: FormData) {
     setState({ message: "", error: false });
     const result = await signIn("credentials", {
       email: formData.get("email"),
       password: formData.get("password"),
-      totp: formData.get("totp"),
+      totp: formData.get("totp") ?? "",
       redirect: false,
-      redirectTo: callbackUrl,
+      redirectTo: requestedCallback || "/",
     });
     if (result?.error) {
       setState({
@@ -51,24 +79,8 @@ export function LoginForm() {
       });
       return;
     }
-    // Without an explicit callbackUrl each role continues to its own area
-    // (ADMIN/STAFF → /admin, AGENCY → /agency) instead of the homepage.
-    let target = callbackUrl;
-    if (!requestedCallback) {
-      try {
-        const response = await fetch("/api/auth/landing", {
-          cache: "no-store",
-        });
-        if (response.ok) {
-          const landing = (await response.json()) as { path?: string };
-          if (landing.path) target = landing.path;
-        }
-      } catch {
-        // Keep the homepage fallback if the lookup fails.
-      }
-    }
-    router.push(target);
-    router.refresh();
+    // Without an explicit callbackUrl each role continues to its own area.
+    router.push(await resolvePostLoginPath(requestedCallback));
   }
 
   return (
@@ -97,29 +109,20 @@ export function LoginForm() {
           maxLength={128}
         />
       </label>
-      <label className="block text-sm font-semibold">
-        Authenticator code (ADMIN accounts with 2FA)
-        <input
-          className={inputClass}
-          name="totp"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9]{6}"
-          maxLength={6}
-        />
-      </label>
       <Status state={state} />
       <button className="bg-primary min-h-11 w-full rounded-md px-4 font-bold text-white hover:brightness-90">
         Log in
       </button>
-      {process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true" && (
-        <button
-          type="button"
-          onClick={() => void signIn("google", { redirectTo: callbackUrl })}
-          className="hover:bg-muted min-h-11 w-full rounded-md border bg-white px-4 font-semibold"
-        >
-          Continue with Google
-        </button>
+      {googleAuthEnabled && (
+        <>
+          {/* OAuth needs a real document navigation into the Supabase redirect. */}
+          <a
+            href={googleHref(requestedCallback)}
+            className="hover:bg-muted flex min-h-11 w-full items-center justify-center rounded-md border bg-white px-4 font-semibold"
+          >
+            Continue with Google
+          </a>
+        </>
       )}
     </form>
   );
@@ -132,13 +135,33 @@ export function RegisterForm({
 }) {
   const [state, setState] = useState<FormState>({ message: "", error: false });
   async function submit(formData: FormData) {
-    const response = await fetch("/api/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(Object.fromEntries(formData)),
-    });
-    const data = await response.json();
-    setState({ message: data.message ?? data.error, error: !response.ok });
+    setState({ message: "", error: false });
+    try {
+      const response = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(formData)),
+      });
+      let data: { message?: string; error?: string } = {};
+      try {
+        data = await response.json();
+      } catch {
+        // The server answered without JSON (for example an empty 500 from a
+        // failed database connection); fall through to the generic message.
+      }
+      setState({
+        message:
+          data.message ??
+          data.error ??
+          (response.ok ? "" : "Something went wrong. Please try again."),
+        error: !response.ok,
+      });
+    } catch {
+      setState({
+        message: "Unable to reach the server. Please try again.",
+        error: true,
+      });
+    }
   }
   return (
     <form action={submit} className="space-y-4">
@@ -206,6 +229,22 @@ export function RegisterForm({
       <button className="bg-primary min-h-11 w-full rounded-md px-4 font-bold text-white hover:brightness-90">
         Create account
       </button>
+      {googleAuthEnabled && (
+        <div className="space-y-2">
+          {/* OAuth needs a real document navigation into the Supabase redirect. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a
+            href="/api/auth/supabase/google"
+            className="hover:bg-muted flex min-h-11 w-full items-center justify-center rounded-md border bg-white px-4 font-semibold"
+          >
+            Sign up with Google
+          </a>
+          <p className="text-muted-foreground text-xs">
+            Google sign-up creates an employer account. Maid agencies should
+            register with an email address.
+          </p>
+        </div>
+      )}
     </form>
   );
 }

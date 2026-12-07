@@ -56,10 +56,7 @@ test("prospect links to a free listing, founding grant expires and downgrades wi
     const totp = process.env.E2E_ADMIN_TOTP_SECRET
       ? totpNow(process.env.E2E_ADMIN_TOTP_SECRET)
       : process.env.E2E_ADMIN_TOTP;
-    if (totp)
-      await page
-        .getByLabel(/authenticator code/i)
-        .fill(totp);
+    if (totp) await page.getByLabel(/authenticator code/i).fill(totp);
     await page.getByRole("button", { name: /log in/i }).click();
     await page.waitForURL((url) => !url.pathname.startsWith("/login"));
     await page.goto("/admin/prospects");

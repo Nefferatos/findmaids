@@ -26,12 +26,15 @@ export function readStore(): MockStore {
   if (!existsSync(mockDbFile)) return {};
   try {
     return (
-      JSON.parse(readFileSync(mockDbFile, "utf8"), (key, value) =>
-        typeof value === "string" && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(value)
-          ? new Date(value)
-          : value,
-      ) as { store?: MockStore }
-    ).store ?? {};
+      (
+        JSON.parse(readFileSync(mockDbFile, "utf8"), (key, value) =>
+          typeof value === "string" &&
+          /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(value)
+            ? new Date(value)
+            : value,
+        ) as { store?: MockStore }
+      ).store ?? {}
+    );
   } catch {
     return {};
   }

@@ -102,7 +102,6 @@ function daysAgo(days: number) {
   return new Date(Date.now() - days * 86_400_000);
 }
 
-
 async function main() {
   if (
     process.env.NODE_ENV === "production" &&
@@ -193,7 +192,6 @@ async function main() {
       billingPeriod: "MONTHLY",
     },
   });
-
 
   // 5. Leads so the leads tab and "enquiries this month" tiles are populated.
   for (const lead of leads) {

@@ -220,7 +220,8 @@ export class ClaudeProvider implements AiProvider {
       },
       Number(process.env.AI_TIMEOUT_MS ?? 15000),
     );
-    if (!response.body) throw new Error("Claude streaming response has no body.");
+    if (!response.body)
+      throw new Error("Claude streaming response has no body.");
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
@@ -232,13 +233,28 @@ export class ClaudeProvider implements AiProvider {
         const events = buffer.split("\n\n");
         buffer = events.pop() ?? "";
         for (const event of events) {
-          const data = event.split("\n").find((line) => line.startsWith("data: "))?.slice(6);
+          const data = event
+            .split("\n")
+            .find((line) => line.startsWith("data: "))
+            ?.slice(6);
           if (!data || data === "[DONE]") continue;
           const parsed: unknown = JSON.parse(data);
           if (!parsed || typeof parsed !== "object") continue;
-          const eventData = parsed as { type?: string; delta?: { type?: string; text?: string }; error?: { message?: string } };
-          if (eventData.type === "error") throw new Error(eventData.error?.message ?? "Claude stream failed.");
-          if (eventData.type === "content_block_delta" && eventData.delta?.type === "text_delta" && eventData.delta.text) yield eventData.delta.text;
+          const eventData = parsed as {
+            type?: string;
+            delta?: { type?: string; text?: string };
+            error?: { message?: string };
+          };
+          if (eventData.type === "error")
+            throw new Error(
+              eventData.error?.message ?? "Claude stream failed.",
+            );
+          if (
+            eventData.type === "content_block_delta" &&
+            eventData.delta?.type === "text_delta" &&
+            eventData.delta.text
+          )
+            yield eventData.delta.text;
         }
       }
     } finally {

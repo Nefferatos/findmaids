@@ -123,6 +123,7 @@ export async function POST(request: Request) {
       prisma.enquiry.create({
         data: {
           agencyId: agency.id,
+          maidId: parsed.data.maidId ?? null,
           name: parsed.data.name,
           email: parsed.data.email,
           phone: parsed.data.phone || null,

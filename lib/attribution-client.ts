@@ -17,7 +17,10 @@ const touchSchema = z.object({
 type Touch = z.infer<typeof touchSchema>;
 
 function hasAnalyticsConsent() {
-  return typeof window !== "undefined" && localStorage.getItem(consentStorageKey) === "analytics-v1";
+  return (
+    typeof window !== "undefined" &&
+    localStorage.getItem(consentStorageKey) === "analytics-v1"
+  );
 }
 
 function classify(source: string, referrer: string) {
@@ -25,7 +28,7 @@ function classify(source: string, referrer: string) {
   if (/facebook|fb\.com|instagram|meta/.test(text)) return "FACEBOOK" as const;
   if (/google|g\.co/.test(text)) return "GOOGLE" as const;
   if (!referrer && !source) return "DIRECT" as const;
-  return referrer ? "REFERRAL" as const : "OTHER" as const;
+  return referrer ? ("REFERRAL" as const) : ("OTHER" as const);
 }
 
 export function captureFirstTouch(): Touch | undefined {
@@ -35,7 +38,8 @@ export function captureFirstTouch(): Touch | undefined {
     const parsed = touchSchema.safeParse(JSON.parse(stored));
     if (parsed.success) return parsed.data;
   }
-  const anonymousVisitorId = localStorage.getItem(visitorStorageKey) ?? crypto.randomUUID();
+  const anonymousVisitorId =
+    localStorage.getItem(visitorStorageKey) ?? crypto.randomUUID();
   localStorage.setItem(visitorStorageKey, anonymousVisitorId);
   const params = new URLSearchParams(window.location.search);
   const utmSource = params.get("utm_source")?.slice(0, 120) || undefined;
@@ -70,13 +74,19 @@ export function getFirstTouch() {
   return parsed.success ? parsed.data : captureFirstTouch();
 }
 
-export function trackAnonymousEvent(type: "SITE_VISIT" | "CHAT_OPENED" | "CHAT_MESSAGE_SENT" | "CHAT_ENQUIRY_CREATED") {
+export function trackAnonymousEvent(
+  type:
+    "SITE_VISIT" | "CHAT_OPENED" | "CHAT_MESSAGE_SENT" | "CHAT_ENQUIRY_CREATED",
+) {
   const touch = getFirstTouch();
   if (!touch) return;
   void fetch("/api/analytics", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ type, anonymousVisitorId: touch.anonymousVisitorId }),
+    body: JSON.stringify({
+      type,
+      anonymousVisitorId: touch.anonymousVisitorId,
+    }),
     keepalive: true,
   });
 }

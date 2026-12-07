@@ -20,7 +20,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const bundleModules = join(root, ".open-next", "server-functions", "default", "node_modules");
+const bundleModules = join(
+  root,
+  ".open-next",
+  "server-functions",
+  "default",
+  "node_modules",
+);
 
 // Directories that are only used to build/test/deploy the app. This mirrors
 // `BUILD_ONLY_TREES` in next.config.ts: Turbopack's wasm loader makes Next trace
@@ -89,7 +95,9 @@ const NATIVE_ENGINES = [join("prisma"), join("@prisma", "engines")];
 const dryRun = process.argv.includes("--dry-run");
 
 if (!existsSync(bundleModules)) {
-  console.error(`[prune] no bundle at ${bundleModules} — run the OpenNext build first`);
+  console.error(
+    `[prune] no bundle at ${bundleModules} — run the OpenNext build first`,
+  );
   process.exit(1);
 }
 
@@ -102,7 +110,9 @@ function remove(target) {
     console.log(`[prune] would remove ${target}`);
   } else {
     rmSync(target, { recursive: true, force: true });
-    console.log(`[prune] removed ${target.replace(`${root}\\`, "").replace(`${root}/`, "")}`);
+    console.log(
+      `[prune] removed ${target.replace(`${root}\\`, "").replace(`${root}/`, "")}`,
+    );
   }
   removed += size ?? 0;
 }
@@ -120,7 +130,13 @@ if (existsSync(nextScope)) {
 }
 
 // Next's build/dev caches are not needed by the deployed Worker.
-const bundleNext = join(root, ".open-next", "server-functions", "default", ".next");
+const bundleNext = join(
+  root,
+  ".open-next",
+  "server-functions",
+  "default",
+  ".next",
+);
 for (const name of ["cache", "dev"]) remove(join(bundleNext, name));
 
 // Native engine binaries are large and useless on workerd.
@@ -140,4 +156,6 @@ function* listFiles(dir) {
   }
 }
 
-console.log(`[prune] done (${(removed / 1024 / 1024).toFixed(1)} MB of files removed)`);
+console.log(
+  `[prune] done (${(removed / 1024 / 1024).toFixed(1)} MB of files removed)`,
+);

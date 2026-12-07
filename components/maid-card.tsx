@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { HomeMaid } from "@/lib/home";
 import { maidInitials } from "@/lib/maid-photo";
+import { MaidName, PhotoLockOverlay, useUnlocked } from "@/components/maid-privacy";
 
 const tagStyles: Record<"Featured" | "New", string> = {
   Featured: "bg-[var(--accent)] text-[#3a2e00]",
@@ -24,6 +25,7 @@ export function MaidCard({ maid }: { maid: HomeMaid }) {
   const href = `/maids/${maid.id}`;
   const [photoFailed, setPhotoFailed] = useState(false);
   const showPhoto = Boolean(maid.photoUrl) && !photoFailed;
+  const unlocked = useUnlocked();
   // "Indonesian maid" -> "Indonesian" keeps nationality + age on one line.
   const nationality = maid.nationality.replace(/\s*maid$/i, "").trim();
 
@@ -32,7 +34,7 @@ export function MaidCard({ maid }: { maid: HomeMaid }) {
       <div className="maid-card-media">
         <Link
           href={href}
-          aria-label={`View ${maid.name}'s maid profile`}
+          aria-label={unlocked ? `View ${maid.name}'s maid profile` : "View maid profile"}
           className="block h-full w-full"
         >
           {showPhoto ? (
@@ -43,12 +45,13 @@ export function MaidCard({ maid }: { maid: HomeMaid }) {
               sizes="(min-width: 1024px) 15vw, (min-width: 640px) 30vw, 45vw"
               loading="lazy"
               className="maid-card-photo transition-transform duration-300 group-hover:scale-[1.03]"
+              style={unlocked ? undefined : { filter: "blur(14px)" }}
               onError={() => setPhotoFailed(true)}
               unoptimized
             />
           ) : (
             <span className="maid-card-placeholder" aria-hidden="true">
-              {maidInitials(maid.name)}
+              {unlocked ? maidInitials(maid.name) : ""}
             </span>
           )}
         </Link>
@@ -59,15 +62,16 @@ export function MaidCard({ maid }: { maid: HomeMaid }) {
             {maid.tag}
           </span>
         )}
+        {!unlocked && <PhotoLockOverlay />}
       </div>
       <div className="maid-card-body">
         <h3 className="truncate text-[0.82rem] leading-tight font-bold">
           <Link
             href={href}
-            title={maid.name}
+            title={unlocked ? maid.name : "Sign in to view"}
             className="hover:text-[var(--primary)] hover:underline"
           >
-            {maid.name}
+            <MaidName name={maid.name} />
           </Link>
         </h3>
         <div className="text-muted-foreground truncate text-[0.7rem]">

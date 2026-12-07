@@ -16,7 +16,9 @@ describe("sample agency workspace data", () => {
     expect(new Set(references).size).toBe(references.length);
     const names = new Set(demoAgencyNames());
     expect(demoAgencyRoster.every((maid) => names.has(maid.agency))).toBe(true);
-    expect(demoAgencyNames()).toEqual(demoAgencies.map((agency) => agency.name));
+    expect(demoAgencyNames()).toEqual(
+      demoAgencies.map((agency) => agency.name),
+    );
   });
 
   it("describes each roster record with the fields the sample dashboard shows", () => {
@@ -40,7 +42,9 @@ describe("sample agency workspace data", () => {
       nationality: "filipino",
     });
     expect(filipino.length).toBeGreaterThan(0);
-    expect(filipino.every((maid) => maid.nationality === "Filipino")).toBe(true);
+    expect(filipino.every((maid) => maid.nationality === "Filipino")).toBe(
+      true,
+    );
 
     const available = filterDemoAgencyRoster({ status: "available" });
     expect(available.length).toBeGreaterThan(0);
@@ -52,9 +56,9 @@ describe("sample agency workspace data", () => {
   });
 
   it("ignores unknown filter values instead of hiding everything", () => {
-    expect(filterDemoAgencyRoster({ agency: "Nonexistent Agency" })).toHaveLength(
-      0,
-    );
+    expect(
+      filterDemoAgencyRoster({ agency: "Nonexistent Agency" }),
+    ).toHaveLength(0);
     expect(filterDemoAgencyRoster({})).toHaveLength(demoAgencyRoster.length);
   });
 

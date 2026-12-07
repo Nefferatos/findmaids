@@ -6,10 +6,38 @@ import {
 
 describe("request security guards", () => {
   it("rejects cross-origin and evidence-free cookie mutations", () => {
-    expect(isSameOriginMutation({ origin: "https://attacker.example", fetchSite: "cross-site", expectedOrigin: "https://findmaids.ph", hasCookie: true })).toBe(false);
-    expect(isSameOriginMutation({ origin: null, fetchSite: null, expectedOrigin: "https://findmaids.ph", hasCookie: true })).toBe(false);
-    expect(isSameOriginMutation({ origin: null, fetchSite: "same-origin", expectedOrigin: "https://findmaids.ph", hasCookie: true })).toBe(true);
-    expect(isSameOriginMutation({ origin: "https://findmaids.ph", fetchSite: "same-origin", expectedOrigin: "https://findmaids.ph", hasCookie: true })).toBe(true);
+    expect(
+      isSameOriginMutation({
+        origin: "https://attacker.example",
+        fetchSite: "cross-site",
+        expectedOrigin: "https://findmaids.ph",
+        hasCookie: true,
+      }),
+    ).toBe(false);
+    expect(
+      isSameOriginMutation({
+        origin: null,
+        fetchSite: null,
+        expectedOrigin: "https://findmaids.ph",
+        hasCookie: true,
+      }),
+    ).toBe(false);
+    expect(
+      isSameOriginMutation({
+        origin: null,
+        fetchSite: "same-origin",
+        expectedOrigin: "https://findmaids.ph",
+        hasCookie: true,
+      }),
+    ).toBe(true);
+    expect(
+      isSameOriginMutation({
+        origin: "https://findmaids.ph",
+        fetchSite: "same-origin",
+        expectedOrigin: "https://findmaids.ph",
+        hasCookie: true,
+      }),
+    ).toBe(true);
   });
 
   it("applies route-specific API body limits and rejects malformed lengths", () => {

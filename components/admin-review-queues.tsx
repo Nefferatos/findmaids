@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 
 type AgencyItem = {
   id: string;
@@ -184,10 +185,13 @@ export function ApprovalQueue({
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {selected.photos.map((photo) => (
-                  <img
+                  <Image
                     key={photo.id}
                     src={photo.url}
                     alt={photo.caption ?? `${selected.name} photo`}
+                    width={80}
+                    height={80}
+                    unoptimized
                     className="size-20 rounded object-cover"
                   />
                 ))}

@@ -10,7 +10,9 @@ export async function getConsentedAcquisitionSource(input: unknown) {
   const cookie = jar.get("fm-cookie-consent-id")?.value;
   if (!cookie || !/^[a-f0-9]{64}$/.test(cookie)) return null;
   const consent = await prisma.cookieConsent.findUnique({
-    where: { consentKeyHash: createHash("sha256").update(cookie).digest("hex") },
+    where: {
+      consentKeyHash: createHash("sha256").update(cookie).digest("hex"),
+    },
     select: { analytics: true },
   });
   return consent?.analytics ? attribution : null;

@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { Lock } from "lucide-react";
 import { maidInitials } from "@/lib/maid-photo";
+import { PhotoLockOverlay, useUnlocked } from "@/components/maid-privacy";
 
 /**
  * Maid portrait that never renders a broken image.
@@ -27,24 +29,43 @@ export function MaidPhoto({
   placeholderClassName?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const unlocked = useUnlocked();
 
-  if (!src || failed)
+  if (!src || failed) {
+    if (!unlocked) {
+      return (
+        <span
+          className={`${placeholderClassName} relative`}
+          aria-hidden="true"
+        >
+          <span className="text-muted-foreground absolute inset-0 flex flex-col items-center justify-center gap-1">
+            <Lock className="size-5" />
+            <span className="text-[0.62rem] font-bold">Sign in to view</span>
+          </span>
+        </span>
+      );
+    }
     return (
       <span className={placeholderClassName} aria-hidden="true">
         {maidInitials(name)}
       </span>
     );
+  }
 
   return (
-    <Image
-      src={src}
-      alt={`${name} profile photo`}
-      fill
-      sizes={sizes ?? "(min-width: 1024px) 320px, 100vw"}
-      priority={priority}
-      className={className}
-      onError={() => setFailed(true)}
-      unoptimized
-    />
+    <>
+      <Image
+        src={src}
+        alt={unlocked ? `${name} profile photo` : ""}
+        fill
+        sizes={sizes ?? "(min-width: 1024px) 320px, 100vw"}
+        priority={priority}
+        className={className}
+        style={unlocked ? undefined : { filter: "blur(14px)" }}
+        onError={() => setFailed(true)}
+        unoptimized
+      />
+      {!unlocked && <PhotoLockOverlay />}
+    </>
   );
 }

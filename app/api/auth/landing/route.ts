@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
 import { landingForRole } from "@/lib/permissions";
 
 /**
@@ -9,8 +10,16 @@ import { landingForRole } from "@/lib/permissions";
  */
 export async function GET() {
   const session = await auth();
+  let path = landingForRole(session?.user?.role);
+  if (session?.user?.role === "AGENCY" && session.user.id) {
+    const agency = await prisma.agency.findUnique({
+      where: { ownerId: session.user.id },
+      select: { id: true },
+    });
+    if (!agency) path = "/agency/onboarding";
+  }
   return NextResponse.json(
-    { path: landingForRole(session?.user?.role) },
+    { path },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

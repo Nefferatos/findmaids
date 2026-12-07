@@ -195,6 +195,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     amountSgd: amount,
     invoiceNumber: pending.payment.invoiceNumber,
-    message: "Your payment is pending manual bank transfer. Complete it in the admin panel.",
+    message:
+      "Your payment is pending manual bank transfer. Complete it in the admin panel.",
   });
 }

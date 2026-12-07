@@ -7,7 +7,13 @@ export function foundingReminderType(days: number, endDate: Date) {
 
 export function foundingReminderWindow(days: number, now: Date) {
   const target = new Date(now.getTime() + days * 86_400_000);
-  const start = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), target.getUTCDate()));
+  const start = new Date(
+    Date.UTC(
+      target.getUTCFullYear(),
+      target.getUTCMonth(),
+      target.getUTCDate(),
+    ),
+  );
   const end = new Date(start.getTime() + 86_400_000);
   return { start, end };
 }

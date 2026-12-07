@@ -130,6 +130,7 @@ Deploying that block while still on Free fails with
 `CPU limits are not supported for the Free plan ... [code: 100328]`.
 
 ### Connection handling
+
 `lib/prisma.ts` passes `maxUses: 1` to `PrismaPg`. Workers cannot keep a socket
 open between requests: Hyperdrive closes it when the response finishes, so a
 reused pooled connection hangs until the runtime cancels the request

@@ -29,6 +29,15 @@ jobs:
       AUTH_TRUST_HOST: "true"
       NEXTAUTH_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
       NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+      # Public Supabase key for the password grant and Google OAuth. Sign-in
+      # must not fall back to the service-role key; the deploy uploads this
+      # value as a Worker secret before publishing the new Worker.
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      # Google sign-in is brokered by Supabase and the forms inline this flag at
+      # build time, so it belongs here as well as in the Worker vars — otherwise
+      # the deployed bundle hides the button even when Supabase has Google on.
+      NEXT_PUBLIC_GOOGLE_AUTH_ENABLED: ${{ vars.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED }}
+      NEXT_PUBLIC_FACEBOOK_AUTH_ENABLED: ${{ vars.NEXT_PUBLIC_FACEBOOK_AUTH_ENABLED }}
       # Non-secret defaults (mirrored in wrangler.jsonc vars)
       APP_ENV: production
       NODE_ENV: production
@@ -38,7 +47,6 @@ jobs:
       AI_PROVIDER: mock
       AI_MODEL: mock
       PAYMENT_PROVIDER: mock
-      EMAIL_DELIVERY_DISABLED: "true"
       LEAD_CAP_MODE: DELIVER_ALL
       BUSINESS_COUNTRY: SG
       MANUAL_BANK_TRANSFER_ENABLED: "false"
@@ -66,6 +74,11 @@ jobs:
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then missing="$missing CLOUDFLARE_API_TOKEN"; fi
           if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then missing="$missing CLOUDFLARE_ACCOUNT_ID"; fi
           if [ -z "${DATABASE_URL:-}" ]; then missing="$missing DATABASE_URL"; fi
+          if [ -z "${SUPABASE_URL:-}" ]; then missing="$missing SUPABASE_URL"; fi
+          if [ -z "${SUPABASE_ANON_KEY:-}" ]; then missing="$missing SUPABASE_ANON_KEY"; fi
+          # Sign-up, password reset and OAuth identity lookup all use the service
+          # role key; the Anon key alone cannot create or link Supabase ids.
+          if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then missing="$missing SUPABASE_SERVICE_ROLE_KEY"; fi
           # `lib/security/env-guard.ts` refuses to boot a production Worker
           # without a real session secret, so a missing one is a deploy blocker,
           # not something to discover in the runtime logs.
@@ -130,6 +143,11 @@ jobs:
             tail -40 migrate.log | sed 's/^/::error::migrate /'
           fi
           exit "$status"
+
+      - name: Upload Auth runtime secrets
+        run: |
+          node -e 'const keys = ["SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"]; process.stdout.write(JSON.stringify(Object.fromEntries(keys.map((key) => [key, process.env[key]]))))' |
+            npx wrangler secret bulk --name findmaids
 
       - name: Build and deploy Worker
         run: |

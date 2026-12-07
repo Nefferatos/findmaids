@@ -54,9 +54,7 @@ export async function storeInvoicePdf(input: {
   document
     .moveDown()
     .fontSize(16)
-    .text(
-      `Amount paid: ${input.currency} ${input.amount.toFixed(2)}`,
-    );
+    .text(`Amount paid: ${input.currency} ${input.amount.toFixed(2)}`);
   document
     .moveDown()
     .fontSize(10)
@@ -74,5 +72,3 @@ export async function storeInvoicePdf(input: {
   });
   return `/api/agency/invoices/${input.paymentId}`;
 }
-
-

@@ -11,7 +11,10 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { AgencyBannerTile, FeaturedAgencyTile } from "@/components/agency-banner-tile";
+import {
+  AgencyBannerTile,
+  FeaturedAgencyTile,
+} from "@/components/agency-banner-tile";
 import { MaidCard } from "@/components/maid-card";
 import {
   DIRECTORY_LANGUAGES,
@@ -104,7 +107,7 @@ function MaidSearchCard() {
           <input
             name="q"
             type="search"
-            placeholder="e.g. Casa Care or 208783"
+            placeholder="Search agencies by name or postal code"
             className="min-h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-normal"
           />
         </label>

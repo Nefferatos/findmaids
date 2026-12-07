@@ -74,11 +74,14 @@ export function MaidSearchForm({
   agencies,
   defaults,
   signature,
+  basePath = "/maids/search",
 }: {
   agencies: AgencyOption[];
   defaults: MaidSearchFilters;
   /** Serialized current URL filters, used to sync state on back/forward. */
   signature: string;
+  /** Route the form navigates to (reused by the per-agency maids page). */
+  basePath?: string;
 }) {
   const router = useRouter();
   const [filters, setFilters] = useState<MaidSearchFilters>(defaults);
@@ -118,7 +121,7 @@ export function MaidSearchForm({
   function apply(next: MaidSearchFilters) {
     const query = maidSearchQueryString(next);
     lastPushed.current = query;
-    router.push(query ? `/maids/search?${query}` : "/maids/search", {
+    router.push(query ? `${basePath}?${query}` : basePath, {
       scroll: false,
     });
     window.dispatchEvent(new Event("fm:close-filters"));
@@ -205,7 +208,7 @@ export function MaidSearchForm({
     <form
       id="maid-search-form"
       className="fm-filter-form"
-      action="/maids/search"
+      action={basePath}
       method="get"
       role="search"
       aria-label="Maid filters"

@@ -65,9 +65,9 @@ export default async function SampleAgencyDashboardPage({
           Sample agency account — fictional preview
         </p>
         <p className="mt-1 text-xs leading-5">
-          This page shows what a maid agency sees inside FindMaids. Every agency,
-          maid, lead and review below is fictional and is not stored in the
-          database. Nothing here is available for placement or contact.
+          This page shows what a maid agency sees inside FindMaids. Every
+          agency, maid, lead and review below is fictional and is not stored in
+          the database. Nothing here is available for placement or contact.
         </p>
       </div>
 
@@ -76,21 +76,21 @@ export default async function SampleAgencyDashboardPage({
           <p className="dir-employer-kicker">Agency workspace · sample</p>
           <h1 className="dir-employer-title">{selectedAgency}</h1>
           <p className="dir-employer-note">
-            {profile?.area ?? "Singapore"} · {demoAgencyOverview.planName} plan ·{" "}
-            {demoAgencyOverview.profileCompleteness}% profile completeness
+            {profile?.area ?? "Singapore"} · {demoAgencyOverview.planName} plan
+            · {demoAgencyOverview.profileCompleteness}% profile completeness
           </p>
         </div>
-        <nav aria-label="Sample agency shortcuts" className="dir-employer-links">
+        <nav
+          aria-label="Sample agency shortcuts"
+          className="dir-employer-links"
+        >
           <a href="#sample-maids" className="dir-chip">
             Your maids ({fullRoster.length})
           </a>
           <a href="#sample-leads" className="dir-chip">
             Leads
           </a>
-          <Link
-            href="/login?callbackUrl=/agency"
-            className="dir-chip"
-          >
+          <Link href="/login?callbackUrl=/agency" className="dir-chip">
             Open the real dashboard
           </Link>
           <Link href="/sample/maids" className="dir-chip">
@@ -228,10 +228,7 @@ export default async function SampleAgencyDashboardPage({
                 <p className="dir-empty">
                   No sample maids match those filters.{" "}
                   {filtersActive && (
-                    <Link
-                      href="/sample/agency-dashboard"
-                      className="underline"
-                    >
+                    <Link href="/sample/agency-dashboard" className="underline">
                       Clear the filters
                     </Link>
                   )}
@@ -290,7 +287,6 @@ export default async function SampleAgencyDashboardPage({
                 </span>
               </div>
             </DirectoryPanel>
-
           </div>
           <div className="dir-rail">
             <DirectoryPanel title="Current listing">
@@ -318,14 +314,10 @@ export default async function SampleAgencyDashboardPage({
             <DirectoryPanel title="Quick actions">
               <ul className="dir-link-list">
                 <li>
-                  <Link href="/login?callbackUrl=/agency">
-                    Edit profile
-                  </Link>
+                  <Link href="/login?callbackUrl=/agency">Edit profile</Link>
                 </li>
                 <li>
-                  <Link href="/login?callbackUrl=/agency">
-                    Open leads
-                  </Link>
+                  <Link href="/login?callbackUrl=/agency">Open leads</Link>
                 </li>
                 <li>
                   <Link href="/login?callbackUrl=/agency">
@@ -395,7 +387,6 @@ export default async function SampleAgencyDashboardPage({
             </ul>
           </DirectoryPanel>
         </aside>
-
       </div>
     </Container>
   );

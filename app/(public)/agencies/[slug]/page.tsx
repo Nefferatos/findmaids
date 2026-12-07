@@ -2,32 +2,31 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { Check, MapPin, Phone } from "lucide-react";
-import { prisma } from "@/lib/prisma";
-import { logger } from "@/lib/logger";
-import { Badge, Container, RatingStars } from "@/components/site";
+import nextDynamic from "next/dynamic";
+import { auth } from "@/auth";
+import { Phone } from "lucide-react";
+import { Container } from "@/components/site";
 import { DataUnavailable } from "@/components/data-unavailable";
-import { EnquiryForm, ReviewForm } from "@/components/forms";
-import { MaidPhoto } from "@/components/maid-photo";
-import { ShareButton, TrackedLink } from "@/components/profile-actions";
-import { ProfileViewTracker } from "@/components/profile-view-tracker";
-import { maidPhotoUrl } from "@/lib/maid-photo";
-import { agencyMaidInclude, maidStatusLabels } from "@/lib/maids";
-import { ageFromDateOfBirth } from "@/lib/maid-profile";
+import { AvailableMaids } from "@/components/agency-profile/available-maids";
+import { OpenRequirementsButton } from "@/components/agency-profile/open-requirements";
+import { AgencyEnquiryWidget } from "@/components/agency-enquiry-widget";
 import {
-  sampleAgencyVisibilityWhere,
-  sampleDataEnabled,
-} from "@/lib/sample-data";
+  agencyDescriptionHtml,
+  getAgencyDetail,
+  type AgencyDetail,
+} from "@/lib/agency-detail";
+import { logger } from "@/lib/logger";
 
-// Rendered per request so profile edits, approvals, suspensions, maids and
-// published reviews are visible immediately.
+const AgencyMap = nextDynamic(
+  () => import("@/components/agency-profile/agency-map").then((m) => m.AgencyMap),
+  { ssr: false },
+);
+
 export const dynamic = "force-dynamic";
 
-const maidStatusClass = {
-  AVAILABLE: "dir-status-available",
-  ON_HOLD: "dir-status-hold",
-  PLACED: "dir-status-placed",
-} as const;
+const loadAgency = cache((slug: string, authenticated: boolean) =>
+  getAgencyDetail(slug, { authenticated }),
+);
 
 export async function generateMetadata({
   params,
@@ -35,78 +34,280 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  // Same memoised query as the page body: one round trip per request.
   let agency: Awaited<ReturnType<typeof loadAgency>> = null;
-  let loadFailed = false;
   try {
-    agency = await loadAgency(slug);
+    agency = await loadAgency(slug, false);
   } catch {
-    loadFailed = true;
+    return { title: "Maid Agency in Singapore | FindMaids" };
   }
-  // A genuinely unknown slug must answer 404 before rendering starts. Calling
-  // notFound() only from the page body reaches the client after the shell has
-  // streamed, and Next keeps the already-sent 200 status in that case.
-  if (!loadFailed && !agency) notFound();
-  if (!agency) return { title: "Agency profile | FindMaids" };
-  const serving = [
-    ...new Set(
-      [agency.city, agency.province].map((part) => part.trim()).filter(Boolean),
-    ),
-  ].join(", ");
+  if (!agency) notFound();
+  const serving = [agency.address, agency.city, agency.province, "Singapore"]
+    .filter(Boolean)
+    .join(", ");
   return {
-    title: `${agency.name} | FindMaids`,
-    description: `${agency.description.slice(0, 150)} Serving ${serving}.`,
-    openGraph: {
-      title: agency.name,
-      description: agency.description.slice(0, 160),
-      type: "website",
-    },
+    title: `${agency.name} | Maid Agency in Singapore`,
+    description: `Licensed maid agency ${agency.name} at ${serving}. ${agency.maidCount} maids available across ${agency.nationalitiesCount} nationalities.`,
   };
 }
 
-/**
- * Memoised per request: `generateMetadata` and the page body both need the
- * agency (and its maid inventory), so this runs one query instead of two.
- */
-const loadAgency = cache((slug: string) => {
-  const sampleVisibility = sampleAgencyVisibilityWhere();
-  return prisma.agency.findFirst({
-    where: {
-      slug,
-      status: "APPROVED",
-      ...(sampleVisibility ? { AND: [sampleVisibility] } : {}),
-    },
-    include: {
-      photos: { orderBy: { sortOrder: "asc" } },
-      maids: agencyMaidInclude(),
-      reviews: {
-        where: { status: "PUBLISHED" },
-        orderBy: { createdAt: "desc" },
-        take: 30,
-      },
-      adPlacements: {
-        where: {
-          status: "ACTIVE",
-          startDate: { lte: new Date() },
-          endDate: { gte: new Date() },
-          type: { in: ["FEATURED", "HOMEPAGE", "SEARCH"] },
-        },
-        select: { id: true },
-      },
-    },
-  });
-});
+function AgencyHero({ agency }: { agency: AgencyDetail }) {
+  const handled = agency.nationalitiesServed.join(", ");
+  return (
+    <section className="rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-6">
+      <div className="flex flex-col gap-5 md:flex-row md:items-start">
+        <span className="bg-muted grid size-24 shrink-0 place-items-center overflow-hidden rounded-md border">
+          {agency.logoUrl ? (
+            <Image
+              src={agency.logoUrl}
+              alt={`${agency.name} logo`}
+              width={96}
+              height={96}
+              className="h-full w-full object-contain"
+              unoptimized
+            />
+          ) : (
+            <span className="text-muted-foreground text-xs font-bold">No logo</span>
+          )}
+        </span>
+
+        <div className="min-w-0 flex-1">
+          {agency.licenseNumber && (
+            <span className="inline-flex items-center rounded-md bg-green-100 px-2.5 py-1 text-xs font-bold text-green-700">
+              MOM Licence No: {agency.licenseNumber}
+            </span>
+          )}
+          <h1 className="font-display mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+            {agency.name}
+          </h1>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Maid agency in Singapore
+            {handled ? ` · ${handled}` : ""} ·{" "}
+            <a href="#agency-map" className="text-primary hover:underline">
+              View on map
+            </a>
+          </p>
+
+          <div className="mt-4 flex gap-6">
+            <div>
+              <p className="font-display text-2xl font-bold">{agency.maidCount}</p>
+              <p className="text-muted-foreground text-xs">maids available</p>
+            </div>
+            <div>
+              <p className="font-display text-2xl font-bold">{agency.nationalitiesCount}</p>
+              <p className="text-muted-foreground text-xs">nationalities</p>
+            </div>
+          </div>
+
+          {agency.chips.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {agency.chips.map((chip) => (
+                <Link
+                  key={chip.nationality}
+                  href={chip.href}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] px-3 py-1 text-sm font-semibold hover:bg-[var(--muted)]"
+                >
+                  {chip.flag && <span aria-hidden="true">{chip.flag}</span>}
+                  {chip.nationality} maid
+                  <span className="text-muted-foreground">{chip.count}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex shrink-0 flex-col gap-2">
+          {agency.phone && (
+            <a
+              href={`tel:${agency.phone}`}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-orange-500 px-4 text-sm font-bold text-white hover:brightness-95"
+            >
+              <Phone aria-hidden="true" className="size-4" />
+              Call {agency.phone}
+            </a>
+          )}
+          {agency.website && (
+            <a
+              href={agency.website}
+              target="_blank"
+              rel="noopener nofollow"
+              className="inline-flex min-h-11 items-center justify-center rounded-md border border-[var(--border)] px-4 text-sm font-bold hover:bg-[var(--muted)]"
+            >
+              Visit website
+            </a>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ContactCard({ agency }: { agency: AgencyDetail }) {
+  const rows: { label: string; value: React.ReactNode }[] = [];
+  if (agency.phone)
+    rows.push({ label: "Office phone", value: <a className="text-primary hover:underline" href={`tel:${agency.phone}`}>{agency.phone}</a> });
+  if (agency.whatsapp)
+    rows.push({ label: "Mobile", value: <a className="text-primary hover:underline" href={`tel:${agency.whatsapp}`}>{agency.whatsapp}</a> });
+  if (agency.email)
+    rows.push({ label: "Email", value: <a className="text-primary hover:underline" href={`mailto:${agency.email}`}>{agency.email}</a> });
+  if (agency.website)
+    rows.push({ label: "Website", value: <a className="text-primary hover:underline" href={agency.website} target="_blank" rel="noopener nofollow">{agency.website.replace(/^https?:\/\//, "")}</a> });
+  if (agency.contactPerson)
+    rows.push({ label: "Contact person", value: agency.contactPerson });
+  if (agency.address)
+    rows.push({
+      label: "Address",
+      value: (
+        <span>{agency.address} <a href="#agency-map" className="text-primary hover:underline">View on map</a></span>
+      ),
+    });
+
+  return (
+    <section className="rounded-2xl border border-[var(--border)] bg-white p-5">
+      <h2 className="font-display text-xl font-bold">Contact details</h2>
+      <p className="text-muted-foreground mt-1 text-sm">
+        {agency.name}
+        {agency.licenseNumber ? ` · Licence ${agency.licenseNumber}` : ""}
+      </p>
+      <dl className="mt-3 space-y-2 text-sm">
+        {rows.map((row) => (
+          <div key={row.label}>
+            <dt className="text-muted-foreground text-xs font-bold uppercase">{row.label}</dt>
+            <dd>{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function directionsHref(office: { latitude: number | null; longitude: number | null; address: string }) {
+  if (office.latitude !== null && office.longitude !== null)
+    return `https://www.google.com/maps/dir/?api=1&destination=${office.latitude},${office.longitude}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(office.address)}`;
+}
+
+function OfficeHoursCard({ agency }: { agency: AgencyDetail }) {
+  const hasMap = agency.branches.some((b) => b.latitude !== null && b.longitude !== null);
+  return (
+    <section className="rounded-2xl border border-[var(--border)] bg-white p-5">
+      <h2 className="font-display text-xl font-bold">Address &amp; office hours</h2>
+      <div className="mt-4 space-y-4">
+        {agency.branches.map((office) => (
+          <div key={`${office.name}-${office.address}`} className="rounded-xl border border-[var(--border)] p-4">
+            <h3 className="font-bold">{office.name}</h3>
+            {office.address && <p className="text-muted-foreground mt-1 text-sm">{office.address}</p>}
+            {office.openingHours && <p className="mt-1 text-sm">{office.openingHours}</p>}
+            <a
+              href={directionsHref(office)}
+              target="_blank"
+              rel="noopener nofollow"
+              className="mt-3 inline-flex min-h-10 items-center justify-center rounded-md border border-[var(--border)] px-3 text-sm font-bold hover:bg-[var(--muted)]"
+            >
+              Directions
+            </a>
+          </div>
+        ))}
+      </div>
+      {hasMap && (
+        <div className="mt-4">
+          <AgencyMap branches={agency.branches} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function MainColumn({
+  agency,
+  visibleMaids,
+  authenticated,
+}: {
+  agency: AgencyDetail;
+  visibleMaids: AgencyDetail["maids"];
+  authenticated: boolean;
+}) {
+  return (
+    <div className="min-w-0 space-y-6">
+      <section className="rounded-2xl border border-[var(--border)] bg-white p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-xl font-bold">
+            Available maids{" "}
+            <span className="font-normal text-muted-foreground">
+              ({agency.maidCount})
+            </span>
+          </h2>
+          <Link href={`/agency/${agency.slug}/maids`} className="text-primary text-sm font-bold hover:underline">
+            Show all {agency.maidCount} maids available from {agency.name} →
+          </Link>
+        </div>
+        <div className="mt-3">
+          <AvailableMaids maids={visibleMaids} authenticated={authenticated} />
+        </div>
+        {agency.maidCount > 0 && (
+          <div className="mt-4 text-center">
+            <Link href={`/agency/${agency.slug}/maids`} className="inline-flex min-h-11 items-center justify-center rounded-md border border-[var(--border)] px-4 text-sm font-bold hover:bg-[var(--muted)]">
+              View all {agency.maidCount} maids from {agency.name} →
+            </Link>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-[var(--border)] bg-white p-5">
+        <h2 className="font-display text-xl font-bold">Maid Agency Introduction</h2>
+        {agency.description ? (
+          <div
+            className="text-muted-foreground mt-2 text-sm leading-6"
+            dangerouslySetInnerHTML={{ __html: agencyDescriptionHtml(agency.description) }}
+          />
+        ) : (
+          <p className="text-muted-foreground mt-2 text-sm">No introduction provided.</p>
+        )}
+      </section>
+
+      <OfficeHoursCard agency={agency} />
+    </div>
+  );
+}
+
+function SidebarColumn({ agency }: { agency: AgencyDetail }) {
+  return (
+    <aside className="space-y-6 lg:sticky lg:top-6 lg:self-start">
+      <ContactCard agency={agency} />
+      <section className="rounded-2xl border border-[var(--border)] bg-white p-5">
+        <h2 className="font-display text-xl font-bold">Can&apos;t find the right maid?</h2>
+        <p className="text-muted-foreground mt-1 text-sm">
+          Send your requirements to licensed maid agencies, and agencies with a
+          suitable maid will contact you.
+        </p>
+        <OpenRequirementsButton className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-md bg-orange-500 px-4 text-sm font-bold text-white hover:brightness-95" />
+        <Link href="/maid-agency" className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-[var(--border)] px-4 text-sm font-bold hover:bg-[var(--muted)]">
+          All maid agencies
+        </Link>
+      </section>
+    </aside>
+  );
+}
 
 export default async function AgencyProfilePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ nationality?: string | string[] }>;
 }) {
   const { slug } = await params;
+  const query = await searchParams;
+  const nationalityFilter = Array.isArray(query.nationality)
+    ? query.nationality[0]
+    : query.nationality;
+
+  const session = await auth();
+  const authenticated = Boolean(session?.user?.id);
+
   let agency: Awaited<ReturnType<typeof loadAgency>> = null;
   let loadFailed = false;
   try {
-    agency = await loadAgency(slug);
+    agency = await loadAgency(slug, authenticated);
   } catch (error) {
     loadFailed = true;
     logger.error(
@@ -118,406 +319,90 @@ export default async function AgencyProfilePage({
       "Unable to load agency profile",
     );
   }
-  // A failed query is not a missing agency: a Hyperdrive timeout used to be
-  // answered with 404 for approved agencies, which hid real profiles.
+
   if (loadFailed)
     return (
       <DataUnavailable
         title="This agency profile could not be loaded"
         detail="The database did not answer in time, so the profile is not shown. The agency has not been removed - please reload in a moment."
-        backHref="/agencies"
+        backHref="/maid-agency"
         backLabel="Back to the agency directory"
       />
     );
   if (!agency) notFound();
-  const averageRating = agency.reviews.length
-    ? agency.reviews.reduce((sum, review) => sum + review.rating, 0) /
-      agency.reviews.length
-    : 0;
-  const address = [
-    ...new Set(
-      [agency.address, agency.city, agency.province, "Singapore"]
-        .map((part) => part.trim())
-        .filter(Boolean),
-    ),
-  ].join(", ");
-  const coverImage =
-    agency.photos.find((photo) => photo.url)?.url ?? agency.bannerUrl;
-  const mapUrl = `https://www.google.com/maps?q=${encodeURIComponent(address)}&output=embed`;
-  const safeWebsite = (() => {
-    if (!agency.website) return undefined;
-    try {
-      const url = new URL(
-        agency.website.startsWith("http")
-          ? agency.website
-          : `https://${agency.website}`,
-      );
-      return url.protocol === "https:" || url.protocol === "http:"
-        ? url.toString()
-        : undefined;
-    } catch {
-      return undefined;
-    }
-  })();
-  const businessData = {
+
+  const visibleMaids = nationalityFilter
+    ? agency.maids.filter(
+        (maid) =>
+          maid.nationalityLabel.toLowerCase() ===
+          nationalityFilter.toLowerCase(),
+      )
+    : agency.maids;
+
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
+  const pageUrl = baseUrl ? `${baseUrl}/agencies/${agency.slug}` : undefined;
+  const employmentAgency = {
     "@context": "https://schema.org",
-    "@type": "LocalBusiness",
+    "@type": "EmploymentAgency",
     name: agency.name,
-    description: agency.description,
+    url: pageUrl,
+    image: agency.logoUrl ?? undefined,
+    telephone: agency.phone || undefined,
     address: {
       "@type": "PostalAddress",
       streetAddress: agency.address,
       addressLocality: agency.city,
       addressRegion: agency.province,
+      postalCode: agency.postalCode ?? undefined,
       addressCountry: "SG",
     },
-    telephone: agency.phone,
-    url: safeWebsite,
-    image: agency.logoUrl ?? undefined,
-    ...(agency.reviews.length
-      ? {
-          aggregateRating: {
-            "@type": "AggregateRating",
-            ratingValue: averageRating.toFixed(1),
-            reviewCount: agency.reviews.length,
-          },
-        }
-      : {}),
+  };
+  const breadcrumb = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${baseUrl}/` },
+      { "@type": "ListItem", position: 2, name: "Maid agencies", item: `${baseUrl}/maid-agency` },
+      { "@type": "ListItem", position: 3, name: agency.name },
+    ],
   };
 
   return (
-    <Container className="py-8 sm:py-12">
-      <ProfileViewTracker agencyId={agency.id} />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(businessData).replace(/</g, "\\u003c"),
-        }}
-      />
-      <nav
-        aria-label="Breadcrumb"
-        className="text-muted-foreground mb-6 text-sm"
-      >
-        <Link className="underline" href="/agencies">
-          Agencies
-        </Link>{" "}
-        / {agency.name}
-      </nav>
-      <div className="relative mb-6 h-48 overflow-hidden rounded-md bg-[#dce8dc] sm:h-64">
-        {coverImage && (
-          <Image
-            src={coverImage}
-            alt={`${agency.name} cover photo`}
-            fill
-            sizes="100vw"
-            className="object-cover"
-            unoptimized
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-        <h1 className="font-display absolute bottom-5 left-5 flex items-center gap-3 text-3xl font-bold text-white sm:text-4xl">
-          {agency.logoUrl && (
-            <Image
-              src={agency.logoUrl}
-              alt={`${agency.name} logo`}
-              width={56}
-              height={56}
-              className="size-14 rounded-md border border-white object-cover"
-              unoptimized
-            />
-          )}
-          {agency.name}
-        </h1>
-      </div>
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            {agency.adPlacements.length > 0 && (
-              <Badge tone="yellow">Featured / Sponsored</Badge>
-            )}
-            {agency.verifiedBadge && (
-              <Badge>
-                <Check aria-hidden="true" className="size-3.5" />
-                Verified
-              </Badge>
-            )}
-            <RatingStars rating={averageRating} count={agency.reviews.length} />
-          </div>
-          <p className="text-muted-foreground mt-4 flex items-center gap-2">
-            <MapPin aria-hidden="true" className="size-4" />
-            {address}
-          </p>
-          <p className="mt-6 leading-7 whitespace-pre-line">
-            {agency.description}
-          </p>
-          <div className="mt-8 grid gap-6 sm:grid-cols-2">
-            <section>
-              <h2 className="font-display text-xl font-bold">Services</h2>
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {agency.services.map((value) => (
-                  <li key={value}>
-                    <Badge tone="neutral">{value}</Badge>
-                  </li>
-                ))}
-              </ul>
-            </section>
-            <section>
-              <h2 className="font-display text-xl font-bold">
-                Service locations
-              </h2>
-              <p className="mt-3 text-sm leading-6">
-                {agency.serviceLocations.join(", ") ||
-                  "Contact agency for service locations"}
-              </p>
-            </section>
-            <section>
-              <h2 className="font-display text-xl font-bold">
-                Languages and nationalities
-              </h2>
-              <p className="mt-3 text-sm leading-6">
-                {agency.languages.join(", ") || "Contact agency"}
-                <br />
-                Serves:{" "}
-                {agency.nationalitiesServed.join(", ") || "Contact agency"}
-              </p>
-            </section>
-          </div>
-          {agency.licenseNumber && (
-            <p className="mt-6 text-sm">
-              <strong>Licence number:</strong> {agency.licenseNumber}
-            </p>
-          )}
-          <section className="mt-10">
-            <h2 className="font-display text-2xl font-bold">Agency photos</h2>
-            {agency.photos.length ? (
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {agency.photos.map((photo) => (
-                  <div
-                    key={photo.id}
-                    className="bg-muted relative aspect-[4/3] overflow-hidden rounded-md"
-                  >
-                    {photo.url && (
-                      <Image
-                        src={photo.url}
-                        alt={photo.caption || `${agency.name} agency photo`}
-                        fill
-                        sizes="(max-width: 640px) 50vw, 33vw"
-                        className="object-cover"
-                        unoptimized
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-muted-foreground mt-3 text-sm">
-                No photos provided.
-              </p>
-            )}
-          </section>
-          <section className="mt-10">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-display text-2xl font-bold">Maid profiles</h2>
-              <span className="text-muted-foreground text-sm">
-                {agency.maids.length} published
-              </span>
-            </div>
-            {agency.maids.length === 0 ? (
-              <p className="text-muted-foreground mt-3 text-sm">
-                This agency has not published maid profiles yet. Ask the agency
-                about current availability.
-              </p>
-            ) : (
-              <>
-                {sampleDataEnabled() &&
-                  agency.maids.some((maid) => maid.isSample) && (
-                    <p className="demo-notice mt-3 rounded border p-3 text-xs leading-5">
-                      Sample maid profiles for preview only. They are not
-                      available workers and are hidden on the live site.
-                    </p>
-                  )}
-                <ul className="dir-list mt-3">
-                  {agency.maids.map((maid) => (
-                    <li key={maid.id} className="dir-maid">
-                      <span
-                        className="dir-maid-avatar relative"
-                        aria-hidden="true"
-                      >
-                        <MaidPhoto
-                          src={maidPhotoUrl(maid)}
-                          name={maid.fullName || `Maid ${maid.reference}`}
-                          sizes="40px"
-                          className="object-cover"
-                          placeholderClassName="grid size-full place-items-center text-[0.6rem] font-bold"
-                        />
-                      </span>
-                      <div className="dir-maid-main">
-                        <h3 className="dir-maid-title">
-                          <Link
-                            href={`/maids/${maid.id}`}
-                            className="hover:underline"
-                          >
-                            {maid.fullName || `Maid ${maid.reference}`}
-                          </Link>
-                          <span
-                            className={`dir-status ${maidStatusClass[maid.status]}`}
-                          >
-                            {maidStatusLabels[maid.status]}
-                          </span>
-                        </h3>
-                        <p className="dir-maid-meta">
-                          {maid.nationality}
-                          {(maid.age ?? ageFromDateOfBirth(maid.dateOfBirth))
-                            ? ` · Age ${maid.age ?? ageFromDateOfBirth(maid.dateOfBirth)}`
-                            : ""}
-                          {" · "}
-                          {maid.placementType}
-                          {maid.heightCm ? ` · ${maid.heightCm} cm` : ""}
-                          {maid.weightKg ? ` · ${maid.weightKg} kg` : ""}
-                        </p>
-                        <p className="dir-maid-line">
-                          <span className="dir-card-label">Languages</span>
-                          {maid.languages.join(", ") ||
-                            Object.entries(
-                              (maid.languageSkills ?? {}) as Record<
-                                string,
-                                string
-                              >,
-                            )
-                              .filter(([, level]) => level && level !== "Zero")
-                              .map(([language]) => language)
-                              .join(", ") ||
-                            "Ask agency"}
-                        </p>
-                        <p className="dir-maid-line">
-                          <span className="dir-card-label">Duties</span>
-                          {maid.duties.join(", ") || "Ask agency"}
-                        </p>
-                        <p className="dir-maid-line">
-                          <span className="dir-card-label">Experience</span>
-                          {maid.experienceYears
-                            ? `${maid.experienceYears} years`
-                            : "Ask agency"}
-                          {maid.availableFrom
-                            ? ` · available ${maid.availableFrom.toLowerCase()}`
-                            : ""}
-                        </p>
-                      </div>
-                      <div className="dir-maid-side">
-                        {maid.monthlySalary ? (
-                          <span className="dir-maid-rate">
-                            S${maid.monthlySalary}/mo
-                          </span>
-                        ) : null}
-                        <span className="dir-maid-hint">
-                          {maid.isSample ? "Sample" : "Profile"}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </section>
-          <section className="mt-10">
-            <h2 className="font-display text-2xl font-bold">Location</h2>
-            <iframe
-              title={`Map showing ${agency.name}`}
-              src={mapUrl}
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              className="mt-4 h-64 w-full rounded-md border"
-            />
-          </section>
-          <section className="mt-10">
-            <h2 className="font-display text-2xl font-bold">
-              Published reviews
-            </h2>
-            {agency.reviews.length ? (
-              <div className="mt-4 space-y-4">
-                {agency.reviews.map((review) => (
-                  <article
-                    key={review.id}
-                    className="rounded-md border bg-white p-5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-bold">{review.title}</h3>
-                      <RatingStars rating={review.rating} />
-                    </div>
-                    <p className="mt-2 text-sm leading-6">{review.body}</p>
-                    <p className="text-muted-foreground mt-3 text-xs">
-                      {review.authorName} ·{" "}
-                      {review.createdAt.toLocaleDateString("en-SG", {
-                        timeZone: "Asia/Singapore",
-                      })}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <p className="text-muted-foreground mt-3 text-sm">
-                No published reviews yet.
-              </p>
-            )}
-            <div className="mt-6">
-              <ReviewForm agencyId={agency.id} />
-            </div>
-          </section>
+    <>
+      <Container className="py-6 sm:py-10">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(employmentAgency).replace(/</g, "\\u003c"),
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(breadcrumb).replace(/</g, "\\u003c"),
+          }}
+        />
+
+        <nav aria-label="Breadcrumb" className="text-muted-foreground text-sm">
+          <ol className="flex flex-wrap items-center gap-x-1.5">
+            <li><Link href="/" className="hover:underline">Home</Link></li>
+            <li aria-hidden="true">/</li>
+            <li><Link href="/maid-agency" className="hover:underline">Maid agencies</Link></li>
+            <li aria-hidden="true">/</li>
+            <li className="font-semibold text-black">{agency.name}</li>
+          </ol>
+        </nav>
+
+        <div className="mt-4">
+          <AgencyHero agency={agency} />
         </div>
-        <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
-          <div className="rounded-md border bg-white p-5">
-            <h2 className="font-display text-xl font-bold">
-              Contact this agency
-            </h2>
-            <div className="mt-4 grid gap-2">
-              {agency.phone && (
-                <TrackedLink
-                  agencyId={agency.id}
-                  eventType="phone_click"
-                  href={`tel:${agency.phone}`}
-                  className="flex min-h-11 items-center justify-center gap-2 rounded-md border px-3 font-semibold"
-                >
-                  <Phone aria-hidden="true" className="size-4" />
-                  Call agency
-                </TrackedLink>
-              )}
-              {agency.whatsapp && (
-                <TrackedLink
-                  agencyId={agency.id}
-                  eventType="whatsapp_click"
-                  href={`https://wa.me/${agency.whatsapp.replace(/\D/g, "")}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex min-h-11 items-center justify-center rounded-md bg-[#18794e] px-3 font-semibold text-white"
-                >
-                  WhatsApp
-                </TrackedLink>
-              )}
-              {safeWebsite && (
-                <TrackedLink
-                  agencyId={agency.id}
-                  eventType="website_click"
-                  href={safeWebsite}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex min-h-11 items-center justify-center rounded-md border px-3 font-semibold"
-                >
-                  Visit website
-                </TrackedLink>
-              )}
-            </div>
-            <div className="mt-4">
-              <ShareButton title={agency.name} />
-            </div>
-          </div>
-          <EnquiryForm agencyId={agency.id} agencyName={agency.name} />
-          <p className="text-muted-foreground text-xs leading-5">
-            FindMaids is a directory platform. Confirm agency credentials and
-            arrangements directly. Listing status is not a guarantee or
-            endorsement.
-          </p>
-        </aside>
-      </div>
-    </Container>
+
+        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <MainColumn agency={agency} visibleMaids={visibleMaids} authenticated={authenticated} />
+          <SidebarColumn agency={agency} />
+        </div>
+      </Container>
+      <AgencyEnquiryWidget />
+    </>
   );
 }

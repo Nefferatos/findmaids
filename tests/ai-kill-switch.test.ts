@@ -22,7 +22,9 @@ describe("AI global kill switch", () => {
 
   it("blocks all feature flags before agency or global lookup", async () => {
     findUnique.mockResolvedValueOnce({ value: { killSwitch: true } });
-    await expect(isFeatureEnabled("employer_assistant", "agency-1")).resolves.toBe(false);
+    await expect(
+      isFeatureEnabled("employer_assistant", "agency-1"),
+    ).resolves.toBe(false);
     expect(findUnique).toHaveBeenCalledTimes(1);
     expect(findFirst).not.toHaveBeenCalled();
   });

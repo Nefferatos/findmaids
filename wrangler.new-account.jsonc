@@ -80,7 +80,6 @@
     "AI_PROVIDER": "mock",
     "AI_MODEL": "mock",
     "PAYMENT_PROVIDER": "mock",
-    "EMAIL_DELIVERY_DISABLED": "true",
     "LOG_LEVEL": "info",
   },
 }

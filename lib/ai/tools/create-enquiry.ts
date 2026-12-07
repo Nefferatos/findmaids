@@ -34,7 +34,11 @@ export async function createEnquiry(input: CreateEnquiryInput) {
   start.setUTCHours(0, 0, 0, 0);
   const [active, count, basic] = await Promise.all([
     prisma.subscription.findFirst({
-      where: { agencyId: agency.id, status: "ACTIVE", OR: [{ endDate: null }, { endDate: { gte: new Date() } }] },
+      where: {
+        agencyId: agency.id,
+        status: "ACTIVE",
+        OR: [{ endDate: null }, { endDate: { gte: new Date() } }],
+      },
       include: { plan: true },
       orderBy: { createdAt: "desc" },
     }),
@@ -44,7 +48,8 @@ export async function createEnquiry(input: CreateEnquiryInput) {
     prisma.plan.findUnique({ where: { name: "Basic Free" } }),
   ]);
   const leadLimit = active ? active.plan.leadLimit : (basic?.leadLimit ?? null);
-  const waitingCount = leadLimit === null ? 0 : Math.max(0, count + 1 - leadLimit);
+  const waitingCount =
+    leadLimit === null ? 0 : Math.max(0, count + 1 - leadLimit);
   const acquisitionSource = await getConsentedAcquisitionSource(
     enquiry.acquisitionSource,
   );
@@ -79,9 +84,14 @@ export async function createEnquiry(input: CreateEnquiryInput) {
         : `A new enquiry was received via the FindMaids assistant. Reference: ${created.id}. Please sign in to review it.`,
     ),
   ]);
-  const summaryQueued = await enqueueJob({ type: "lead.summary", enquiryId: created.id }).catch(() => false);
+  const summaryQueued = await enqueueJob({
+    type: "lead.summary",
+    enquiryId: created.id,
+  }).catch(() => false);
   if (!summaryQueued) await summarizeLead(created.id).catch(() => null);
-  await enqueueJob({ type: "lead.reply-draft", enquiryId: created.id }).catch(() => false);
+  await enqueueJob({ type: "lead.reply-draft", enquiryId: created.id }).catch(
+    () => false,
+  );
   await sendOutboundLeadEvent("lead.created", {
     enquiryId: created.id,
     agencyId: agency.id,

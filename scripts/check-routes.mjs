@@ -75,7 +75,9 @@ function routeMatcher(route) {
   return new RegExp(`^${pattern}\/?$`);
 }
 
-const allFiles = (await Promise.all(scanDirs.map((dir) => walk(path.join(root, dir))))).flat();
+const allFiles = (
+  await Promise.all(scanDirs.map((dir) => walk(path.join(root, dir))))
+).flat();
 const pages = allFiles
   .filter((file) => file.endsWith(`${path.sep}page.tsx`))
   .map(routeFromPage)
@@ -106,7 +108,9 @@ function destination(link) {
   return withoutQuery.length > 1 ? withoutQuery.replace(/\/$/, "") : "/";
 }
 
-const sourceFiles = allFiles.filter((file) => /\.(tsx?|mjs)$/.test(file) && !/\.test\./.test(file));
+const sourceFiles = allFiles.filter(
+  (file) => /\.(tsx?|mjs)$/.test(file) && !/\.test\./.test(file),
+);
 const linkPatterns = [
   /\bhref=(?:"([^"]*)"|'([^']*)'|\{`([^`]*)`\}|\{"([^"]*)"\})/g,
   /\baction="([^"]*)"/g,
@@ -130,14 +134,17 @@ for (const file of sourceFiles) {
       const target = destination(staticPrefix);
       if (!target || !target.startsWith("/")) continue;
       const rel = path.relative(root, file).split(path.sep).join("/");
-      if (!links.has(target)) links.set(target, { dynamic: raw.includes("${"), sources: new Set() });
+      if (!links.has(target))
+        links.set(target, { dynamic: raw.includes("${"), sources: new Set() });
       links.get(target).sources.add(rel);
     }
   }
 }
 
 const broken = [];
-for (const [target, entry] of [...links].sort(([a], [b]) => a.localeCompare(b))) {
+for (const [target, entry] of [...links].sort(([a], [b]) =>
+  a.localeCompare(b),
+)) {
   const match = entry.dynamic
     ? pages.some(
         (route) =>
@@ -172,14 +179,18 @@ if (baseUrl) {
       continue;
     }
     try {
-      const response = await fetch(`${baseUrl}${route}`, { redirect: "manual" });
+      const response = await fetch(`${baseUrl}${route}`, {
+        redirect: "manual",
+      });
       const status = response.status;
       const healthy = status < 400 || status === 401 || status === 403;
       if (!healthy) httpFailures += 1;
       console.log(`  ${healthy ? "OK  " : "FAIL"} ${status} ${route}`);
     } catch (error) {
       httpFailures += 1;
-      console.log(`  FAIL ERR ${route} ${error instanceof Error ? error.message : error}`);
+      console.log(
+        `  FAIL ERR ${route} ${error instanceof Error ? error.message : error}`,
+      );
     }
   }
 }
