@@ -36,9 +36,9 @@ jobs:
       # Google sign-in is brokered by Supabase and the forms inline this flag at
       # build time, so it belongs here as well as in the Worker vars — otherwise
       # the deployed bundle hides the button even when Supabase has Google on.
-      # Keep Google sign-in on by default; an explicit repository variable of
-      # "false" can still disable the button when the provider is unavailable.
-      NEXT_PUBLIC_GOOGLE_AUTH_ENABLED: ${{ vars.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED || 'true' }}
+      # Supabase Google OAuth is enabled for this site, and this build-time flag
+      # controls whether the login and registration forms render its button.
+      NEXT_PUBLIC_GOOGLE_AUTH_ENABLED: "true"
       NEXT_PUBLIC_FACEBOOK_AUTH_ENABLED: ${{ vars.NEXT_PUBLIC_FACEBOOK_AUTH_ENABLED }}
       # Non-secret defaults (mirrored in wrangler.jsonc vars)
       APP_ENV: production
