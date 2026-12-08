@@ -1130,6 +1130,7 @@
 
 .public-site .fm-maid-photo {
   position: relative;
+  overflow: hidden;
   aspect-ratio: 4 / 3;
   background: var(--fm-line);
 }

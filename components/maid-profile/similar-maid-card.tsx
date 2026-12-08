@@ -26,7 +26,7 @@ export function SimilarMaidCard({
 
   return (
     <article className="overflow-hidden rounded-xl border border-[var(--border)] bg-white">
-      <div className="bg-muted relative aspect-[100/125]">
+      <div className="bg-muted relative aspect-[100/125] overflow-hidden">
         <Link href={`/maids/${maid.id}`} className="block size-full">
           {showPhoto ? (
             <Image

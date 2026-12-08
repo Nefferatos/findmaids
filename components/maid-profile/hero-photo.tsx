@@ -60,15 +60,17 @@ export function HeroPhoto({
   }
 
   return (
-    <Image
-      src={src}
-      alt={`${name} profile photo`}
-      fill
-      sizes="(min-width: 1024px) 320px, 100vw"
-      priority
-      className="object-cover object-top"
-      unoptimized
-      onError={() => setFailed(true)}
-    />
+    <div className="bg-muted relative aspect-[240/410] w-full overflow-hidden rounded-xl border">
+      <Image
+        src={src}
+        alt={`${name} profile photo`}
+        fill
+        sizes="(min-width: 1024px) 240px, (min-width: 768px) 30vw, 100vw"
+        priority
+        className="object-cover object-top"
+        unoptimized
+        onError={() => setFailed(true)}
+      />
+    </div>
   );
 }
