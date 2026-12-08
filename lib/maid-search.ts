@@ -4,6 +4,7 @@ import { publishedMaidWhere } from "@/lib/maids";
 import { sampleAgencyVisibilityWhere } from "@/lib/sample-data";
 import { toHomeMaid, type HomeMaid, type HomeMaidRecord } from "@/lib/home";
 import { readPreferences } from "@/lib/maid-profile";
+import { unstable_cache } from "next/cache";
 
 /**
  * Advanced maid search: query-string parsing and the Prisma where-clause
@@ -678,49 +679,68 @@ function toSearchMaid(maid: MaidRow, now: Date): MaidSearchMaid {
   };
 }
 
+const getCachedMaidSearch = unstable_cache(
+  async (
+    filters: MaidSearchFilters,
+    page: number,
+    authenticated: boolean,
+  ): Promise<MaidSearchResult> => {
+    const now = new Date();
+    const where = buildMaidSearchWhere(filters, now);
+    const skip = (page - 1) * MAID_RESULTS_PER_PAGE;
+    const take = MAID_RESULTS_PER_PAGE;
+
+    const [total, rows] = await Promise.all([
+      prisma.maid.count({ where }),
+      prisma.maid.findMany({
+        where,
+        select: buildMaidSelect(now, authenticated),
+        orderBy: orderByForSort(filters.sort),
+        skip,
+        take,
+      }),
+    ]);
+
+    return {
+      maids: rows.map((maid) => toSearchMaid(maid, now)),
+      total,
+      page,
+      pages: Math.max(1, Math.ceil(total / MAID_RESULTS_PER_PAGE)),
+    };
+  },
+  ["public-maid-search-v1"],
+  { revalidate: 30, tags: ["maid-search"] },
+);
+
 export async function searchMaids(
   filters: MaidSearchFilters,
   options?: { page?: number; authenticated?: boolean },
 ): Promise<MaidSearchResult> {
-  const authenticated = options?.authenticated === true;
-  const now = new Date();
   const page = Math.max(1, Math.floor(options?.page ?? 1));
-  const where = buildMaidSearchWhere(filters, now);
-  const skip = (page - 1) * MAID_RESULTS_PER_PAGE;
-  const take = MAID_RESULTS_PER_PAGE;
-
-  const [total, rows] = await Promise.all([
-    prisma.maid.count({ where }),
-    prisma.maid.findMany({
-      where,
-      select: buildMaidSelect(now, authenticated),
-      orderBy: orderByForSort(filters.sort),
-      skip,
-      take,
-    }),
-  ]);
-
-  return {
-    maids: rows.map((maid) => toSearchMaid(maid, now)),
-    total,
-    page,
-    pages: Math.max(1, Math.ceil(total / MAID_RESULTS_PER_PAGE)),
-  };
+  return getCachedMaidSearch(filters, page, options?.authenticated === true);
 }
 
 /** Approved agencies that currently publish maids, for "Agency preference". */
+const getCachedMaidSearchAgencies = unstable_cache(
+  async (): Promise<{ id: string; name: string }[]> => {
+    const visibility = sampleAgencyVisibilityWhere();
+    return prisma.agency.findMany({
+      where: {
+        status: "APPROVED",
+        maids: { some: publishedMaidWhere() },
+        ...(visibility ? { AND: [visibility] } : {}),
+      },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+      take: 200,
+    });
+  },
+  ["maid-search-agencies-v1"],
+  { revalidate: 300, tags: ["maid-search"] },
+);
+
 export async function getMaidSearchAgencies(): Promise<
   { id: string; name: string }[]
 > {
-  const visibility = sampleAgencyVisibilityWhere();
-  return prisma.agency.findMany({
-    where: {
-      status: "APPROVED",
-      maids: { some: publishedMaidWhere() },
-      ...(visibility ? { AND: [visibility] } : {}),
-    },
-    select: { id: true, name: true },
-    orderBy: { name: "asc" },
-    take: 200,
-  });
+  return getCachedMaidSearchAgencies();
 }

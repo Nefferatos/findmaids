@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { publishedMaidWhere } from "@/lib/maids";
 import { maidPhotoUrl } from "@/lib/maid-photo";
 import { sampleAgencyVisibilityWhere } from "@/lib/sample-data";
+import { unstable_cache } from "next/cache";
 
 /**
  * Homepage data sources.
@@ -134,70 +135,77 @@ function bannerUrl(value: string | null): string | null {
  * `skip` lets the page split one ordered list between the main banner grid and
  * the smaller sidebar tiles without showing the same agency twice.
  */
+const getCachedHomepageAgencyBanners = unstable_cache(
+  async (limit: number, skip: number): Promise<HomeAgencyBanner[]> => {
+    if (limit === 0) return [];
+    const now = new Date();
+    const visibility = sampleAgencyVisibilityWhere();
+    const rows = await prisma.agency.findMany({
+      where: {
+        status: "APPROVED",
+        bannerUrl: { not: null },
+        subscriptions: {
+          some: {
+            status: "ACTIVE",
+            startDate: { lte: now },
+            OR: [{ endDate: null }, { endDate: { gte: now } }],
+            payments: { some: { status: "PAID" } },
+          },
+        },
+        ...(visibility ? { AND: [visibility] } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        city: true,
+        province: true,
+        bannerUrl: true,
+        createdAt: true,
+        adPlacements: {
+          where: {
+            status: "ACTIVE",
+            startDate: { lte: now },
+            endDate: { gte: now },
+            type: { in: ["FEATURED", "HOMEPAGE"] },
+          },
+          select: { id: true },
+          take: 1,
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      // Extra rows cover agencies whose banner column is blank or whitespace.
+      take: Math.min(64, (skip + limit) * 3),
+    });
+
+    const banners: HomeAgencyBanner[] = [];
+    for (const agency of rows) {
+      const url = bannerUrl(agency.bannerUrl);
+      if (!url) continue;
+      banners.push({
+        id: agency.id,
+        name: agency.name,
+        slug: agency.slug,
+        city: agency.city,
+        province: agency.province,
+        bannerUrl: url,
+        featured: (agency.adPlacements?.length ?? 0) > 0,
+        createdAt: agency.createdAt,
+      });
+    }
+    return orderAgencyBanners(banners).slice(skip, skip + limit);
+  },
+  ["homepage-agency-banners-v1"],
+  { revalidate: 60, tags: ["home-page"] },
+);
+
 export async function getHomepageAgencyBanners(options?: {
   limit?: number;
   skip?: number;
 }): Promise<HomeAgencyBanner[]> {
   const limit = Math.max(0, Math.min(options?.limit ?? HOME_BANNER_LIMIT, 24));
   const skip = Math.max(0, options?.skip ?? 0);
-  if (limit === 0) return [];
-
-  const now = new Date();
-  const visibility = sampleAgencyVisibilityWhere();
-  const rows = await prisma.agency.findMany({
-    where: {
-      status: "APPROVED",
-      bannerUrl: { not: null },
-      subscriptions: {
-        some: {
-          status: "ACTIVE",
-          startDate: { lte: now },
-          OR: [{ endDate: null }, { endDate: { gte: now } }],
-          payments: { some: { status: "PAID" } },
-        },
-      },
-      ...(visibility ? { AND: [visibility] } : {}),
-    },
-    select: {
-      id: true,
-      name: true,
-      slug: true,
-      city: true,
-      province: true,
-      bannerUrl: true,
-      createdAt: true,
-      adPlacements: {
-        where: {
-          status: "ACTIVE",
-          startDate: { lte: now },
-          endDate: { gte: now },
-          type: { in: ["FEATURED", "HOMEPAGE"] },
-        },
-        select: { id: true },
-        take: 1,
-      },
-    },
-    orderBy: { createdAt: "desc" },
-    // Extra rows cover agencies whose banner column is blank or whitespace.
-    take: Math.min(64, (skip + limit) * 3),
-  });
-
-  const banners: HomeAgencyBanner[] = [];
-  for (const agency of rows) {
-    const url = bannerUrl(agency.bannerUrl);
-    if (!url) continue;
-    banners.push({
-      id: agency.id,
-      name: agency.name,
-      slug: agency.slug,
-      city: agency.city,
-      province: agency.province,
-      bannerUrl: url,
-      featured: (agency.adPlacements?.length ?? 0) > 0,
-      createdAt: agency.createdAt,
-    });
-  }
-  return orderAgencyBanners(banners).slice(skip, skip + limit);
+  return getCachedHomepageAgencyBanners(limit, skip);
 }
 
 function ageFrom(dateOfBirth: Date | null, now: Date): number | null {
@@ -449,6 +457,25 @@ export async function getFeaturedAgencies(options?: {
  * Everything the landing page needs, in one call. Banner fetching pulls a few
  * extra rows so the sidebar can show different agencies from the main grid.
  */
+const getCachedHomePageData = unstable_cache(
+  async (bannerLimit: number, sidebarLimit: number, perRow: number) => {
+    const [banners, maidRows, featuredAgencies] = await Promise.all([
+      getHomepageAgencyBanners({ limit: bannerLimit + sidebarLimit }),
+      getHomepageMaidRows({ perRow }),
+      getFeaturedAgencies(),
+    ]);
+
+    return {
+      banners: banners.slice(0, bannerLimit),
+      sidebarBanners: banners.slice(bannerLimit, bannerLimit + sidebarLimit),
+      maidRows,
+      featuredAgencies,
+    };
+  },
+  ["home-page-data-v1"],
+  { revalidate: 60, tags: ["home-page"] },
+);
+
 export async function getHomePageData(options?: {
   bannerLimit?: number;
   sidebarLimit?: number;
@@ -459,17 +486,10 @@ export async function getHomePageData(options?: {
     Math.min(options?.bannerLimit ?? HOME_BANNER_LIMIT, HOME_BANNER_LIMIT),
   );
   const sidebarLimit = Math.max(0, Math.min(options?.sidebarLimit ?? 4, 8));
+  const perRow = Math.max(
+    1,
+    Math.min(options?.perRow ?? HOME_MAID_ROW_SIZE, 12),
+  );
 
-  const [banners, maidRows, featuredAgencies] = await Promise.all([
-    getHomepageAgencyBanners({ limit: bannerLimit + sidebarLimit }),
-    getHomepageMaidRows({ perRow: options?.perRow ?? HOME_MAID_ROW_SIZE }),
-    getFeaturedAgencies(),
-  ]);
-
-  return {
-    banners: banners.slice(0, bannerLimit),
-    sidebarBanners: banners.slice(bannerLimit, bannerLimit + sidebarLimit),
-    maidRows,
-    featuredAgencies,
-  };
+  return getCachedHomePageData(bannerLimit, sidebarLimit, perRow);
 }
