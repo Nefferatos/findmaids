@@ -191,17 +191,17 @@ function MainColumn({
               ({agency.maidCount})
             </span>
           </h2>
-          <Link href={`/agency/${agency.slug}/maids`} className="text-primary text-sm font-bold hover:underline">
-            Show all {agency.maidCount} maids available from {agency.name} →
-          </Link>
+          <p className="text-muted-foreground text-sm">
+            Showing {Math.min(visibleMaids.length, 12)} profiles
+          </p>
         </div>
         <div className="mt-3">
           <AvailableMaids maids={visibleMaids} />
         </div>
         {agency.maidCount > 0 && (
           <div className="mt-4 text-center">
-            <Link href={`/agency/${agency.slug}/maids`} className="inline-flex min-h-11 items-center justify-center rounded-md border border-[var(--border)] px-4 text-sm font-bold hover:bg-[var(--muted)]">
-              View all {agency.maidCount} maids from {agency.name} →
+            <Link href={`/agency/${agency.slug}/maids`} className="inline-flex min-h-11 items-center justify-center rounded-md bg-orange-500 px-5 text-sm font-bold text-white hover:brightness-95">
+              View all maids from {agency.name} →
             </Link>
           </div>
         )}

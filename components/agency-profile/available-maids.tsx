@@ -10,9 +10,10 @@ export function AvailableMaids({ maids }: { maids: AgencyMaidPreview[] }) {
       </p>
     );
   }
+  const previewMaids = maids.slice(0, 12);
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {maids.map((maid) => (
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+      {previewMaids.map((maid) => (
         <MaidCard key={maid.id} maid={maid} hideAgency />
       ))}
     </div>
