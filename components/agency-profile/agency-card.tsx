@@ -4,7 +4,6 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Building2, MapPin, Phone } from "lucide-react";
-import type { AgencyDetail } from "@/lib/agency-detail";
 
 export type AgencyCardData = {
   name: string;

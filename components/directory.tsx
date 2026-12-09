@@ -11,14 +11,14 @@ import {
   Star,
 } from "lucide-react";
 import { AllAgenciesEnquiryForm } from "@/components/forms";
+import { MaidCard } from "@/components/maid-card";
 import { PlacementImpression, TrackedLink } from "@/components/profile-actions";
-import { sampleDataEnabled } from "@/lib/sample-data";
+import type { HomeMaidRow } from "@/lib/home";
 import {
   DIRECTORY_LANGUAGES,
   DIRECTORY_NATIONALITIES,
   DIRECTORY_PLACEMENT_TYPES,
   type DirectoryBanner,
-  type NationalitySection,
 } from "@/lib/directory";
 
 /**
@@ -360,65 +360,72 @@ export function DirectoryListingRow({
   );
 }
 
-/** Listings grouped by nationality, five cards per section by default. */
-export function NationalitySections({
-  sections,
-  title = "Maid listings by nationality",
+/** Approved agency profiles, shown once each in their own directory section. */
+export function AgencyDirectorySection({
+  agencies,
 }: {
-  sections: NationalitySection<DirectoryAgency>[];
-  title?: string;
+  agencies: DirectoryAgency[];
 }) {
-  if (sections.length === 0) {
+  return (
+    <DirectoryPanel
+      title="Agencies"
+      note={`${Math.min(agencies.length, 5)} shown`}
+      href="/agencies"
+      actionLabel="Browse all agencies"
+    >
+      {agencies.length ? (
+        <ul className="dir-list">
+          {agencies.slice(0, 5).map((agency) => (
+            <DirectoryListingRow
+              key={agency.id}
+              agency={agency}
+              nationality={agency.nationalitiesServed[0] ?? "Maid"}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="dir-empty">Approved agencies will appear here.</p>
+      )}
+    </DirectoryPanel>
+  );
+}
+
+/** Individual maid profiles grouped by their own nationality. */
+export function MaidNationalitySections({ rows }: { rows: HomeMaidRow[] }) {
+  if (!rows.length) {
     return (
       <DirectoryPanel
-        title={title}
+        title="Maids by nationality"
         href="/agencies"
-        actionLabel="Browse directory"
+        actionLabel="Browse maid listings"
       >
-        <p className="dir-empty">
-          Maid listings are prepared as agencies are approved. Browse the agency
-          directory, or{" "}
-          <Link href="#contact-agencies" className="underline">
-            send your requirements
-          </Link>{" "}
-          and approved agencies will contact you.
-          {sampleDataEnabled() && (
-            <>
-              {" "}
-              You can also{" "}
-              <Link href="/sample/agency-dashboard" className="underline">
-                preview a sample agency account and maid roster
-              </Link>
-              .
-            </>
-          )}
-        </p>
+        <p className="dir-empty">Published maid listings will appear here.</p>
       </DirectoryPanel>
     );
   }
+
   return (
-    <div className="space-y-2">
-      {sections.map((section) => (
+    <section aria-labelledby="maid-listings-title" className="space-y-2">
+      <h2 id="maid-listings-title" className="dir-panel-title">
+        Maids by nationality
+      </h2>
+      {rows.map((row) => (
         <DirectoryPanel
-          key={section.nationality}
-          id={`${nationalitySlug(section.nationality)}-maids`}
-          title={`${section.nationality} maid`}
-          note={`${section.total} listing${section.total === 1 ? "" : "s"}`}
-          href={section.moreHref}
+          key={row.nationality}
+          id={`${nationalitySlug(row.nationality)}-maids`}
+          title={`${row.nationality} maid`}
+          note={`${row.maids.length} ${row.maids.length === 1 ? "listing" : "listings"}`}
+          href={row.moreHref}
           actionLabel="More listings"
         >
-          <ul className="dir-list">
-            {section.agencies.map((agency) => (
-              <DirectoryListingRow
-                key={`${section.nationality}-${agency.id}`}
-                agency={agency}
-                nationality={section.nationality}
-              />
+          <div className="maid-row">
+            {row.maids.map((maid) => (
+              <MaidCard key={maid.id} maid={maid} />
             ))}
-          </ul>
+          </div>
         </DirectoryPanel>
       ))}
-    </div>
+    </section>
   );
 }
 

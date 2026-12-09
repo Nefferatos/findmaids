@@ -91,7 +91,7 @@ export type MaidDetail = {
   similarMaids: SimilarMaid[];
 };
 
-import { nationalityFlag, shortNationality } from "@/lib/maid-flags";
+import { shortNationality } from "@/lib/maid-flags";
 export { nationalityFlag, shortNationality } from "@/lib/maid-flags";
 
 function maidWhere(id: string) {

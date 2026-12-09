@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import {
   AgencyBannerList,
+  AgencyDirectorySection,
   ContactAllAgenciesPanel,
   DirectoryPanel,
   DirectoryTrustNote,
@@ -11,12 +12,13 @@ import {
   MaidCategoryList,
   MaidNewsList,
   MaidSearchPanel,
-  NationalitySections,
+  MaidNationalitySections,
   RecentListings,
   RequirementsPanel,
   type MaidNewsItem,
 } from "@/components/directory";
 import { DIRECTORY_NATIONALITIES, getDirectoryHomeData } from "@/lib/directory";
+import { getHomepageMaidRows } from "@/lib/home";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -78,8 +80,10 @@ export default async function AccountPage() {
   });
 
   let data: Awaited<ReturnType<typeof getDirectoryHomeData>> | null = null;
+  let maidRows: Awaited<ReturnType<typeof getHomepageMaidRows>> = [];
   try {
     data = await getDirectoryHomeData({ perSection: 5, bannerLimit: 4 });
+    maidRows = await getHomepageMaidRows({ perRow: 5 });
   } catch (error) {
     logger.error(
       { errorType: error instanceof Error ? error.name : "unknown" },
@@ -87,7 +91,6 @@ export default async function AccountPage() {
     );
   }
 
-  const sections = data?.sections ?? [];
   const agencies = data?.agencies ?? [];
   const nationalities = data?.nationalities ?? [...DIRECTORY_NATIONALITIES];
   const services = data?.services.map((entry) => entry.service) ?? [];
@@ -139,7 +142,9 @@ export default async function AccountPage() {
 
             <AgencyBannerList banners={banners} limit={3} />
 
-            <NationalitySections sections={sections} />
+            <AgencyDirectorySection agencies={agencies} />
+
+            <MaidNationalitySections rows={maidRows} />
 
             <DirectoryPanel
               id="your-enquiries"
