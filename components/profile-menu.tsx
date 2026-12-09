@@ -17,6 +17,27 @@ export type ProfileUser = {
   role?: string | null;
 };
 
+export function LogoutButton({ className = "" }: { className?: string }) {
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    await signOut({ callbackUrl: "/" });
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => void handleSignOut()}
+      disabled={signingOut}
+      className={`inline-flex min-h-10 items-center gap-2 rounded-md border px-3 text-sm font-semibold hover:bg-black/[0.03] disabled:opacity-60 ${className}`}
+    >
+      <LogOut aria-hidden="true" className="size-4" />
+      {signingOut ? "Signing out…" : "Log out"}
+    </button>
+  );
+}
+
 const roleLabels: Record<string, string> = {
   VISITOR: "Employer",
   AGENCY: "Agency owner",

@@ -20,6 +20,7 @@ import {
 import { DIRECTORY_NATIONALITIES, getDirectoryHomeData } from "@/lib/directory";
 import { getHomepageMaidRows } from "@/lib/home";
 import { logger } from "@/lib/logger";
+import { LogoutButton } from "@/components/profile-menu";
 
 export const dynamic = "force-dynamic";
 
@@ -223,6 +224,9 @@ export default async function AccountPage() {
                   </li>
                 )}
               </ul>
+              <div className="mt-4 border-t pt-4">
+                <LogoutButton />
+              </div>
             </DirectoryPanel>
 
             <DirectoryPanel
