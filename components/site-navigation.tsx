@@ -43,8 +43,8 @@ export function SiteHeader({
     // Auth.js session responses can issue a CSRF cookie. Avoid racing that
     // response against the CSRF-protected sign-in request on auth flow pages.
     const isAuthFlow =
-      pathname === "/login" ||
-      pathname === "/register" ||
+      pathname.startsWith("/login") ||
+      pathname.startsWith("/register") ||
       pathname.startsWith("/auth/");
     if (providedUser !== undefined || isAuthFlow) return;
 
@@ -76,7 +76,7 @@ export function SiteHeader({
           <div className="flex items-center gap-3">
             <Link href="/maid-agency">Maid agency directory</Link>
             <Link href="/maid-agency/map">Agencies near me</Link>
-            <Link href="/login">Agency login</Link>
+            <Link href="/login/agency">Agency login</Link>
           </div>
         </div>
       </div>
@@ -98,7 +98,7 @@ export function SiteHeader({
             <span>Submit your requirements</span>
             <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
-          <Link className="site-agency-login" href="/login">
+          <Link className="site-agency-login" href="/login/agency">
             Agency login
           </Link>
           {user ? (

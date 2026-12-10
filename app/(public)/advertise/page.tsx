@@ -38,7 +38,7 @@ export default async function AdvertisePage() {
             description="Create a clear agency profile, share the services you offer, and receive direct enquiries. You remain responsible for your listing and services."
           />
           <Link
-            href="/register?type=agency"
+            href="/register/agency"
             className="bg-primary inline-flex min-h-11 items-center rounded-md px-5 font-bold text-white"
           >
             Register your agency
@@ -85,7 +85,7 @@ export default async function AdvertisePage() {
                     ))}
                   </ul>
                   <Link
-                    href="/register?type=agency"
+                    href="/register/agency"
                     className="border-primary text-primary inline-flex min-h-11 items-center justify-center rounded-md border px-4 font-bold hover:bg-[#e8f0e6]"
                   >
                     Create agency account

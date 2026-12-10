@@ -90,7 +90,7 @@ export default async function SampleAgencyDashboardPage({
           <a href="#sample-leads" className="dir-chip">
             Leads
           </a>
-          <Link href="/login?callbackUrl=/agency" className="dir-chip">
+          <Link href="/login/agency?callbackUrl=%2Fagency" className="dir-chip">
             Open the real dashboard
           </Link>
           <Link href="/sample/maids" className="dir-chip">
@@ -304,7 +304,7 @@ export default async function SampleAgencyDashboardPage({
                 {demoAgencyOverview.leadAllowance} this month
               </p>
               <Link
-                href="/login?callbackUrl=/agency"
+                href="/login/agency?callbackUrl=%2Fagency"
                 className="dir-btn-outline dir-btn-block"
               >
                 Manage billing (sign in)
@@ -314,18 +314,22 @@ export default async function SampleAgencyDashboardPage({
             <DirectoryPanel title="Quick actions">
               <ul className="dir-link-list">
                 <li>
-                  <Link href="/login?callbackUrl=/agency">Edit profile</Link>
+                  <Link href="/login/agency?callbackUrl=%2Fagency">
+                    Edit profile
+                  </Link>
                 </li>
                 <li>
-                  <Link href="/login?callbackUrl=/agency">Open leads</Link>
+                  <Link href="/login/agency?callbackUrl=%2Fagency">
+                    Open leads
+                  </Link>
                 </li>
                 <li>
-                  <Link href="/login?callbackUrl=/agency">
+                  <Link href="/login/agency?callbackUrl=%2Fagency">
                     Add or update maids
                   </Link>
                 </li>
                 <li>
-                  <Link href="/login?callbackUrl=/agency">
+                  <Link href="/login/agency?callbackUrl=%2Fagency">
                     Review analytics
                   </Link>
                 </li>
@@ -363,7 +367,7 @@ export default async function SampleAgencyDashboardPage({
               <ArrowRight aria-hidden="true" className="size-3.5" />
             </Link>
             <Link
-              href="/login?callbackUrl=/agency"
+              href="/login/agency?callbackUrl=%2Fagency"
               className="dir-btn-outline dir-btn-block"
             >
               Agency login

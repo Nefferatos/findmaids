@@ -130,8 +130,12 @@ export function LoginForm() {
 
 export function RegisterForm({
   initialAccountType = "employer",
+  fixedAccountType = false,
+  showGoogleSignup = true,
 }: {
   initialAccountType?: "employer" | "agency";
+  fixedAccountType?: boolean;
+  showGoogleSignup?: boolean;
 }) {
   const [state, setState] = useState<FormState>({ message: "", error: false });
   async function submit(formData: FormData) {
@@ -165,6 +169,9 @@ export function RegisterForm({
   }
   return (
     <form action={submit} className="space-y-4">
+      {fixedAccountType && (
+        <input type="hidden" name="accountType" value={initialAccountType} />
+      )}
       <label className="block text-sm font-semibold">
         Full name
         <input
@@ -202,34 +209,36 @@ export function RegisterForm({
           Use at least 10 characters.
         </span>
       </label>
-      <fieldset>
-        <legend className="text-sm font-semibold">I am registering as</legend>
-        <div className="mt-2 flex flex-wrap gap-5">
-          <label className="flex min-h-10 items-center gap-2">
-            <input
-              type="radio"
-              name="accountType"
-              value="employer"
-              defaultChecked={initialAccountType === "employer"}
-            />
-            Employer
-          </label>
-          <label className="flex min-h-10 items-center gap-2">
-            <input
-              type="radio"
-              name="accountType"
-              value="agency"
-              defaultChecked={initialAccountType === "agency"}
-            />
-            Agency
-          </label>
-        </div>
-      </fieldset>
+      {!fixedAccountType && (
+        <fieldset>
+          <legend className="text-sm font-semibold">I am registering as</legend>
+          <div className="mt-2 flex flex-wrap gap-5">
+            <label className="flex min-h-10 items-center gap-2">
+              <input
+                type="radio"
+                name="accountType"
+                value="employer"
+                defaultChecked={initialAccountType === "employer"}
+              />
+              Employer
+            </label>
+            <label className="flex min-h-10 items-center gap-2">
+              <input
+                type="radio"
+                name="accountType"
+                value="agency"
+                defaultChecked={initialAccountType === "agency"}
+              />
+              Agency
+            </label>
+          </div>
+        </fieldset>
+      )}
       <Status state={state} />
       <button className="bg-primary min-h-11 w-full rounded-md px-4 font-bold text-white hover:brightness-90">
         Create account
       </button>
-      {googleAuthEnabled && (
+      {googleAuthEnabled && showGoogleSignup && (
         <div className="space-y-2">
           {/* OAuth needs a real document navigation into the Supabase redirect. */}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}

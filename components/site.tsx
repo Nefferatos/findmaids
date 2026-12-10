@@ -91,7 +91,7 @@ const footerColumns = [
       { label: "Agencies near me", href: "/maid-agency/map" },
       { label: "Top-rated agencies", href: "/agencies?sort=top-rated" },
       { label: "Advertise your agency", href: "/advertise" },
-      { label: "Agency login", href: "/login" },
+      { label: "Agency login", href: "/login/agency" },
     ],
   },
   {

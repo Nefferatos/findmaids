@@ -1,0 +1,42 @@
+import Link from "next/link";
+import { RegisterForm } from "@/components/forms";
+import { Container } from "@/components/site";
+
+export const metadata = {
+  title: "Create employer account | FindMaids",
+  description: "Create an employer account to contact maid agencies.",
+};
+
+export default function EmployerRegisterPage() {
+  return (
+    <Container className="grid min-h-[65vh] max-w-xl place-items-center py-12">
+      <section className="w-full rounded-md border bg-white p-6 sm:p-8">
+        <p className="text-primary text-sm font-bold uppercase">
+          For employers
+        </p>
+        <h1 className="font-display mt-2 mb-2 text-3xl font-bold">
+          Create an employer account
+        </h1>
+        <p className="text-muted-foreground mb-6 text-sm">
+          Save your enquiries and hear back from maid agencies.
+        </p>
+        <RegisterForm fixedAccountType />
+        <p className="mt-5 text-sm">
+          Already registered?{" "}
+          <Link className="text-primary font-bold underline" href="/login">
+            Employer login
+          </Link>
+        </p>
+        <p className="mt-3 text-sm">
+          Registering an agency?{" "}
+          <Link
+            className="text-primary font-bold underline"
+            href="/register/agency"
+          >
+            Create an agency account
+          </Link>
+        </p>
+      </section>
+    </Container>
+  );
+}

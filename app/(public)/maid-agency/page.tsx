@@ -118,7 +118,7 @@ export default async function MaidAgencyPage({
         <aside className="fm-agency-rail fm-agency-rail-left">
           <div className="fm-rail-agency-box">
             <p>For maid agencies</p>
-            <Link href="/login" className="fm-btn">
+            <Link href="/login/agency" className="fm-btn">
               Maid agency login
             </Link>
             <Link href="/advertise" className="fm-rail-join">
@@ -159,7 +159,8 @@ export default async function MaidAgencyPage({
             .
           </p>
           <p className="fm-agency-agency-line">
-            Are you a maid agency? <Link href="/login">Agency login</Link> ·{" "}
+            Are you a maid agency?{" "}
+            <Link href="/login/agency">Agency login</Link> ·{" "}
             <Link href="/advertise">List your maids on FindMaids</Link>
           </p>
 

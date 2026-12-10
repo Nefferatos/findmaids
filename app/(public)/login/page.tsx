@@ -13,9 +13,7 @@ export default function LoginPage() {
     <Container className="grid min-h-[65vh] max-w-xl place-items-center py-12">
       <section className="w-full rounded-md border bg-white p-6 sm:p-8">
         <p className="text-primary text-sm font-bold uppercase">Welcome back</p>
-        <h1 className="font-display mt-2 text-3xl font-bold">
-          Log in to FindMaids
-        </h1>
+        <h1 className="font-display mt-2 text-3xl font-bold">Employer login</h1>
         <p className="text-muted-foreground mt-2 mb-6 text-sm">
           Verify your email before using password login.
         </p>
@@ -26,10 +24,19 @@ export default function LoginPage() {
           <Link className="underline" href="/forgot-password">
             Forgot password?
           </Link>
-          <Link className="underline" href="/register">
-            Create account
+          <Link className="underline" href="/register/employer">
+            Create employer account
           </Link>
         </div>
+        <p className="mt-5 border-t pt-4 text-sm">
+          Maid agency?{" "}
+          <Link
+            className="text-primary font-bold underline"
+            href="/login/agency"
+          >
+            Agency login
+          </Link>
+        </p>
       </section>
     </Container>
   );

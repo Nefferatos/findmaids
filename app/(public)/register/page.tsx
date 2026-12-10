@@ -25,9 +25,21 @@ export default async function RegisterPage({
         <RegisterForm
           initialAccountType={type === "agency" ? "agency" : "employer"}
         />
+        <p className="mt-5 border-t pt-4 text-sm">
+          Prefer a separate signup?{" "}
+          <Link
+            className="text-primary font-bold underline"
+            href={type === "agency" ? "/register/agency" : "/register/employer"}
+          >
+            Continue as a {type === "agency" ? "maid agency" : "employer"}
+          </Link>
+        </p>
         <p className="mt-5 text-sm">
           Already registered?{" "}
-          <Link className="text-primary font-bold underline" href="/login">
+          <Link
+            className="text-primary font-bold underline"
+            href={type === "agency" ? "/login/agency" : "/login"}
+          >
             Log in
           </Link>
         </p>

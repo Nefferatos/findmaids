@@ -10,7 +10,7 @@ export function AgencyHeader({ slim = false }: { slim?: boolean }) {
 
   async function handleSignOut() {
     setSigningOut(true);
-    await signOut({ callbackUrl: "/login" });
+    await signOut({ callbackUrl: "/login/agency" });
   }
 
   return (

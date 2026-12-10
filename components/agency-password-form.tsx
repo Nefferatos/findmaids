@@ -48,7 +48,7 @@ export function AgencyPasswordForm() {
     }
     setMessage("Password changed. Sign in again with the new password.");
     // The change invalidates existing sessions, so end this one cleanly.
-    await signOut({ callbackUrl: "/login?password-changed=1" });
+    await signOut({ callbackUrl: "/login/agency?password-changed=1" });
   }
 
   return (
