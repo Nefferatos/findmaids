@@ -50,7 +50,11 @@ function googleHref(callbackUrl: string) {
     : "/api/auth/supabase/google";
 }
 
-export function LoginForm() {
+export function LoginForm({
+  accountType = "employer",
+}: {
+  accountType?: "employer" | "agency";
+}) {
   const router = useRouter();
   const search = useSearchParams();
   const errorCode = search.get("error") ?? "";
@@ -61,6 +65,7 @@ export function LoginForm() {
   // Only same-site paths are accepted, so `?callbackUrl=https://evil.example` cannot
   // turn a successful login into an open redirect.
   const requestedCallback = safeInternalPath(search.get("callbackUrl"), "");
+  const accountLabel = accountType === "agency" ? "agency" : "employer";
 
   async function submit(formData: FormData) {
     setState({ message: "", error: false });
@@ -86,7 +91,9 @@ export function LoginForm() {
   return (
     <form action={submit} className="space-y-4">
       <label className="block text-sm font-semibold">
-        Email or username
+        {accountType === "agency"
+          ? "Agency email or username"
+          : "Employer email or username"}
         <input
           className={inputClass}
           name="email"
@@ -111,8 +118,12 @@ export function LoginForm() {
       </label>
       <Status state={state} />
       <button className="bg-primary min-h-11 w-full rounded-md px-4 font-bold text-white hover:brightness-90">
-        Log in
+        Log in to {accountLabel} account
       </button>
+      <p className="text-muted-foreground text-center text-xs">
+        Agency accounts go to the agency dashboard. Employer accounts go to the
+        employer centre.
+      </p>
       {googleAuthEnabled && (
         <>
           {/* OAuth needs a real document navigation into the Supabase redirect. */}

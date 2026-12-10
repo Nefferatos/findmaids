@@ -19,7 +19,7 @@ export default function AgencyLoginPage() {
           account. Verify your email before using password login.
         </p>
         <Suspense fallback={<p>Loading sign-in…</p>}>
-          <LoginForm />
+          <LoginForm accountType="agency" />
         </Suspense>
         <div className="mt-5 flex flex-wrap justify-between gap-4 text-sm">
           <Link className="underline" href="/forgot-password">
