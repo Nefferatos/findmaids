@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 
 export async function GET(
   _request: Request,
-  { params }: { params: Promise<{ refCode: string }> },
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const session = await auth();
   if (!session?.user || session.user.role !== "AGENCY")
@@ -20,9 +20,9 @@ export async function GET(
   });
   if (!agency)
     return NextResponse.json({ error: "Agency not found." }, { status: 404 });
-  const { refCode } = await params;
+  const { id } = await params;
   const maid = await prisma.maid.findFirst({
-    where: { agencyId: agency.id, reference: refCode },
+    where: { agencyId: agency.id, reference: id },
   });
   if (!maid)
     return NextResponse.json({ error: "Maid not found" }, { status: 404 });
@@ -31,13 +31,13 @@ export async function GET(
 
 export async function PUT(
   request: Request,
-  { params }: { params: Promise<{ refCode: string }> },
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const session = await auth();
   if (!session?.user || session.user.role !== "AGENCY")
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const { refCode } = await params;
+  const { id } = await params;
   const data = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  const maid = upsertMaid(refCode, data ?? {});
+  const maid = upsertMaid(id, data ?? {});
   return NextResponse.json({ maid });
 }
