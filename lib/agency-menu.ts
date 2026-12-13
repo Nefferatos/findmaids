@@ -94,7 +94,7 @@ export const MENU_ITEMS: AgencyMenuItem[] = [
     id: "contracts",
     label: "Employment Contracts & Forms",
     navLabel: "EMPLOYMENT CONTRACTS & FORMS",
-    path: "/agency/forms",
+    path: "/agency/employment-contracts",
     icon: FileText,
     badge: "NEW",
     description: [
@@ -214,7 +214,7 @@ export const AGENCY_PATH_BY_LEGACY_SECTION: Record<string, string> = {
   "maids/add": "/agency/maids/new",
   password: "/agency/change-password",
   "change-password": "/agency/change-password",
-  contracts: "/agency/forms",
+  contracts: "/agency/employment-contracts",
   forms: "/agency/forms",
   enquiries: "/agency/enquiries",
   leads: "/agency/enquiries",

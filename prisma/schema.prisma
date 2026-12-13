@@ -246,6 +246,7 @@ model Agency {
   verifiedBy             User?               @relation("AgencyVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
   photos                 AgencyPhoto[]
   maids                  Maid[]
+  employers              Employer[]
   subscriptions          Subscription[]
   adPlacements           AdPlacement[]
   enquiries              Enquiry[]
@@ -358,6 +359,50 @@ model Maid {
   @@unique([agencyId, reference])
   @@index([agencyId, published])
   @@index([nationality, status])
+}
+
+/**
+ * An employment contract recorded through the agency portal. The section JSON
+ * columns mirror the front-end payload keys (maid / agency / employer / spouse /
+ * familyMembers / notificationDate) so records round-trip without translation.
+ * `documents` holds `{ category, fileUrl, fileName }` references whose bytes are
+ * stored separately in `EmployerDocument` (keyed by `storageKey`).
+ */
+model Employer {
+  id               String   @id @default(cuid())
+  agencyId         String
+  ownerAgency      Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  refCode          String   @unique
+  maid             Json
+  agency           Json
+  employer         Json
+  spouse           Json
+  familyMembers    Json
+  notificationDate Json
+  documents        Json
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([agencyId, createdAt])
+}
+
+/**
+ * Uploaded contract/application document bytes, referenced from an employer
+ * record via the `storage://` key returned at upload time. Stored as bytea so
+ * documents survive restarts and are served through `/api/employer-files/view`.
+ */
+model EmployerDocument {
+  id         String   @id @default(cuid())
+  agencyId   String
+  storageKey String   @unique
+  category   String
+  fileName   String
+  mimeType   String
+  bytes      Bytes
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([agencyId, createdAt])
 }
 
 model Plan {

@@ -96,7 +96,7 @@ describe("agency menu config", () => {
       "/agency/maids/new",
       "/agency/maids",
       "/agency/change-password",
-      "/agency/forms",
+      "/agency/employment-contracts",
     ]);
   });
 
