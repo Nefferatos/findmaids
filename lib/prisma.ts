@@ -78,14 +78,18 @@ function createPrismaClient() {
     adapter: new PrismaPg(
       {
         connectionString: withSchema(connectionString),
-        // Workers cannot hold a connection open across requests: Hyperdrive closes
-        // it when the request ends, so a pooled connection looks alive while it is
-        // already gone and the next query hangs until the runtime cancels the
-        // request (Cloudflare reports this as "Worker hung" / Error 1101).
-        // One socket per isolate, used once, plus explicit timeouts so a dead
-        // connection rejects instead of hanging the page forever.
-        max: 1,
-        maxUses: 1,
+        // Hyperdrive closes the socket when a request ends, so a connection must
+        // never be reused *across* requests — but it can be reused across the few
+        // queries of a single request, before the response finishes. The previous
+        // `max: 1, maxUses: 1` forced every query to open a fresh connection, and
+        // concurrent queries queued behind the one slot until pg-pool raised
+        // "timeout exceeded when trying to connect" (10s) — the failure that
+        // bounced signed-in users to /login. A small pool with limited reuse plus
+        // a short idle timeout removes that queueing and the per-query handshake
+        // churn, while `idleTimeoutMillis` still tears idle connections down
+        // before the next request arrives.
+        max: 3,
+        maxUses: 5,
         idleTimeoutMillis: 1_000,
         connectionTimeoutMillis: 10_000,
         statement_timeout: 8_000,
