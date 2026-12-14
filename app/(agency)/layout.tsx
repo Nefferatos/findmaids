@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { requireRole } from "@/lib/authz";
 import { ImpersonationBanner } from "@/components/impersonation-banner";
 import { auth } from "@/auth";
 import { cookies } from "next/headers";
@@ -14,9 +13,7 @@ export default async function AgencyLayout({
   children: ReactNode;
 }) {
   const session = await auth();
-  if (session?.user.role === "AGENCY") {
-    await requireRole(["AGENCY"]);
-  } else if (session?.user.role === "ADMIN") {
+  if (session?.user.role === "ADMIN") {
     const cookieJar = await cookies();
     const impersonation = await verifyImpersonationCookie(
       cookieJar.get("fm-admin-impersonation")?.value,
@@ -37,7 +34,7 @@ export default async function AgencyLayout({
         : null;
     if (!admin || admin.role !== "ADMIN" || admin.disabled || !agency)
       redirect("/admin");
-  } else {
+  } else if (session?.user.role !== "AGENCY") {
     redirect("/login");
   }
   return (
