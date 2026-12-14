@@ -20,7 +20,17 @@ const eslintConfig = defineConfig([
     "public/pdf.worker.min.mjs",
     "lib/generated/**",
     "coverage/**",
+    // Vendored modernize agent runtime hooks (not application code).
+    ".github/modernize/**",
   ]),
+  {
+    // Dashboard photo previews render <img> for dynamic, blob and Supabase
+    // storage sources; next/image would need explicit width/height and a
+    // configured remotePatterns for every one of them.
+    rules: {
+      "@next/next/no-img-element": "off",
+    },
+  },
 ]);
 
 export default eslintConfig;

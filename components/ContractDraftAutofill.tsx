@@ -194,6 +194,7 @@ export function ContractDraftAutofill({ onApply }: { onApply: (data: Record<stri
       return { ...current, percent: Math.min(max, current.percent + step) };
     }), 450);
     return () => window.clearInterval(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the interval only needs to restart when the stage changes
   }, [progress?.stage]);
 
   useEffect(() => () => { if (doneTimerRef.current != null) window.clearTimeout(doneTimerRef.current); }, []);

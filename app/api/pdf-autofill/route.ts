@@ -9,7 +9,7 @@ export const runtime = "nodejs";
  * so the endpoint returns a clear "not configured" error and the client-side
  * autofill flows surface it as a toast instead of silently succeeding.
  */
-export async function POST(_request: Request) {
+export async function POST() {
   const session = await auth();
   if (!session?.user || session.user.role !== "AGENCY")
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

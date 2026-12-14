@@ -177,6 +177,7 @@ function BulkContractPdfImport({ open, onClose, existingReferences, onCreated }:
 
   useEffect(() => {
     if (!open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the import dialog state on close
       setItems([]);
       setPastedDetails("");
       setIsReading(false);
@@ -531,11 +532,10 @@ const EmploymentContracts = () => {
   const currentPage = Math.min(page, totalPages);
   const paginatedEmployers = employers;
 
-  useEffect(() => {
-    if (page !== currentPage) setPage(currentPage);
-  }, [currentPage, page]);
+  if (page !== currentPage) setPage(currentPage);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset to page one when the search changes
     setPage(1);
     setSelected(new Set());
   }, [searchTerm]);

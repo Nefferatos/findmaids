@@ -120,11 +120,14 @@ const CountrySelector = ({
         type="button"
         className="phone-country-trigger"
         role="combobox"
-        aria-label={ariaLabel || "Country"}
+        aria-label={
+          selected?.label
+            ? `${ariaLabel || "Country"}: ${selected.label}`
+            : (ariaLabel || "Country")
+        }
         aria-expanded={isOpen}
         aria-controls={menuId}
         aria-haspopup="listbox"
-        aria-valuetext={selected?.label || "Select country"}
         name={name}
         disabled={disabled || readOnly}
         onClick={() => {

@@ -66,7 +66,6 @@ async function create() {
   await cleanup();
 
   const passwordHash = hashSync(PASSWORD, 12);
-  const now = new Date();
   const userId = `check${Date.now()}`;
 
   const client = await pg();

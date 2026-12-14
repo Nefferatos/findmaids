@@ -1307,7 +1307,6 @@ export function AgencyMaidForm({
             <ul className="flex flex-wrap gap-3">
               {draft.photoUrls.map((url) => (
                 <li key={url} className="w-[150px]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={url}
                     alt=""

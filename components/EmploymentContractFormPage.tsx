@@ -15,9 +15,9 @@ import { toast } from "@/components/ui/sonner";
 import {
   Eye, Download, Upload, Search, X, Check, Plus, User, Loader2,
   ArrowUp, FileText, FileCheck2, Printer, ChevronRight, ChevronLeft,
-  Save, Users, Building2, Home, FilePlus2, AlertCircle, Wand2, Lock,
+  Save, Users, Building2, Home, FilePlus2, AlertCircle, Lock,
 } from "lucide-react";
-import { downloadEmployerDocuments, downloadMergedEmployerPdf, openEmployerDocument, printMergedEmployerPdf } from "@/lib/employerPdf";
+import { downloadEmployerDocuments, openEmployerDocument } from "@/lib/employerPdf";
 import { getAgencyAdminAuthHeaders } from "@/lib/agencyAdminAuth";
 import { adminPath } from "@/lib/routes";
 import { getExperienceBucket } from "@/lib/maid-profile-form";
@@ -254,7 +254,7 @@ function DatePicker({ day, month, year, onDay, onMonth, onYear }: {
 }
 
 /* ─── CategoryFileUpload ─── */
-const CategoryFileUpload = ({ category, hasTemplate, refCode, uploads, onUpload, isSelected, onToggleSelection, readOnly = false }: {
+const CategoryFileUpload = ({ category, refCode, uploads, onUpload, isSelected, onToggleSelection, readOnly = false }: {
   category: string; hasTemplate: boolean; refCode: string; uploads: UploadedFile[];
   onUpload: (updater: (files: UploadedFile[]) => UploadedFile[]) => void;
   isSelected: (file: UploadedFile) => boolean; onToggleSelection: (file: UploadedFile) => void; readOnly?: boolean;
@@ -475,8 +475,8 @@ const BulkUploadModal = ({ open, onClose, refCode, onUploadComplete, onImportDra
                         </select>
                       </label>
                     )}
-                    {pf.status === "done" && <p className="text-[12px] font-bold text-emerald-700">→ "{pf.category}"</p>}
-                    {pf.status === "uploading" && <p className="text-[12px] text-sky-600">Uploading to "{pf.category}"…</p>}
+                    {pf.status === "done" && <p className="text-[12px] font-bold text-emerald-700">→ &quot;{pf.category}&quot;</p>}
+                    {pf.status === "uploading" && <p className="text-[12px] text-sky-600">Uploading to &quot;{pf.category}&quot;…</p>}
                   </div>
                   {(pf.status === "pending" || pf.status === "error") && (
                     <button type="button" onClick={() => removeFile(pf.id)} className="mt-0.5 shrink-0 text-gray-300 hover:text-red-400">
@@ -526,7 +526,7 @@ export const EmploymentContractPage = ({ mode = "view" }: { mode?: EmploymentCon
   const [maidSearchLoading, setMaidSearchLoading] = useState(false);
   const maidSelectionRequestRef = useRef(0);
   const [showMaidResults, setShowMaidResults] = useState(false);
-  const [selectedMaidExperience, setSelectedMaidExperience] = useState("");
+  const [, setSelectedMaidExperience] = useState("");
   const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
   const [categoryUploads, setCategoryUploads] = useState<Record<string, UploadedFile[]>>({});
   const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4>(hasStepQuery ? (requestedStep as 1 | 2 | 3 | 4) : 1);
@@ -695,6 +695,7 @@ export const EmploymentContractPage = ({ mode = "view" }: { mode?: EmploymentCon
 
   /* ── Load contract from API ── */
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- skip loading when creating
     if (isCreateMode) { setLoadError(null); setIsLoading(false); return; }
     const load = async () => {
       try {
@@ -781,6 +782,7 @@ export const EmploymentContractPage = ({ mode = "view" }: { mode?: EmploymentCon
   /* ── Maid search autocomplete ── */
   useEffect(() => {
     const term = maidSearch.trim();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear results when the query is too short
     if (term.length < 2) { setMaidResults([]); return; }
     let cancelled = false;
     const controller = new AbortController();
@@ -807,6 +809,7 @@ export const EmploymentContractPage = ({ mode = "view" }: { mode?: EmploymentCon
   }, [maidSearch, refCode]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync the active step from the URL
     if (hasStepQuery) { setActiveStep(requestedStep as 1 | 2 | 3 | 4); return; }
     if (isCreateMode) setActiveStep(1);
   }, [hasStepQuery, isCreateMode, requestedStep]);
@@ -826,9 +829,6 @@ export const EmploymentContractPage = ({ mode = "view" }: { mode?: EmploymentCon
   const handleBulkUploadComplete = (by: Record<string, UploadedFile[]>) => {
     setCategoryUploads((p) => { const next = { ...p }; for (const [cat, files] of Object.entries(by)) { next[cat] = mergeUploadedFiles(next[cat] ?? [], files); } return next; });
   };
-  const transformFamilyMembers = (members: typeof familyMembers) =>
-    members.map(({ name, relationship, dateOfBirthDay: day, dateOfBirthMonth: month, dateOfBirthYear: year }) => ({ name, type: ["Daughter","Son"].includes(relationship) ? "child" : "parent" as const, relationship, dateOfBirth: (day || month || year) ? `${day.padStart(2,"0")}-${month.padStart(2,"0")}-${year}` : "" }));
-
   const submitContract = async () => {
     if (isSubmitting) return;
     if (!employer.name.trim()) { toast.error("Employer name is required"); return; }
@@ -871,22 +871,6 @@ export const EmploymentContractPage = ({ mode = "view" }: { mode?: EmploymentCon
       else router.push(adminPath(`/employment-contracts/${encodeURIComponent(d.employer.refCode)}`));
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed to save employer contract"); }
     finally { setIsSubmitting(false); }
-  };
-
-  const handleDownloadForms = async () => {
-    if (!uploadedDocuments.length) { toast.error("Upload at least one document first"); return; }
-    try {
-      const { skippedCount } = await downloadMergedEmployerPdf(uploadedDocuments, `employer-${refCode || "temp"}-forms.pdf`);
-      toast.success(skippedCount > 0 ? `Merged PDF downloaded. Skipped ${skippedCount} non-PDF.` : "Merged PDF downloaded");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed to download forms"); }
-  };
-
-  const handlePrintForms = async () => {
-    if (!uploadedDocuments.length) { toast.error("Upload at least one document first"); return; }
-    try {
-      const { skippedCount } = await printMergedEmployerPdf(uploadedDocuments, { maid, agency, employer, spouse, familyMembers: transformFamilyMembers(familyMembers), notificationDate });
-      toast.success(skippedCount > 0 ? `Print preview opened. Skipped ${skippedCount} non-PDF.` : "Print preview opened");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed to print forms"); }
   };
 
   const ordinal = (n: number) => ["1st","2nd","3rd","4th","5th","6th","7th","8th","9th","10th"][n - 1] ?? `${n}th`;

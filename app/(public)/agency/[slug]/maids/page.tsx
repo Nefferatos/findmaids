@@ -126,7 +126,6 @@ export default async function AgencyMaidsPage({
         <div className="flex flex-wrap items-start gap-4">
           <span className="bg-muted grid h-16 w-28 shrink-0 place-items-center overflow-hidden rounded-md border">
             {agency.logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img src={agency.logoUrl} alt={`${agency.name} logo`} className="h-full w-full object-contain" />
             ) : (
               <span className="text-muted-foreground text-xs font-bold">No logo</span>

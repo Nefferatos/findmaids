@@ -4,11 +4,10 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Star, ChevronRight, ArrowLeft, User, Briefcase, Clock, FileText, Globe, Lock, CheckCircle, Upload, Loader2,
-  Check, RotateCcw, Camera, Sparkles, X, Plus,
+  Check, RotateCcw, Camera, Sparkles, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PhoneNumberInput } from "@/components/ui/phone-input";
 import { toast } from "@/components/ui/sonner";
@@ -18,7 +17,7 @@ import { defaultMaidProfile, getDialCodePrefillForNationality, type MaidProfile 
 import { startMaidSaveTask } from "@/lib/maidSaveProgress";
 import { useRouter, useSearchParams } from "next/navigation";
 import { adminPath } from "@/lib/routes";
-import { compressImage, compressImageFile, getImageSizeInMB } from "@/lib/imageCompression";
+import { compressImageFile } from "@/lib/imageCompression";
 import { createMaidPhotoVariants } from "@/lib/maidPhotoVariants";
 
 import { PdfAutofillBanner } from "@/components/pdf-autofill";
@@ -901,7 +900,7 @@ const AddMaid = () => {
   const [pendingDuplicatePayload, setPendingDuplicatePayload] = useState<MaidProfile | null>(null);
   const [isResolvingDuplicateRef, setIsResolvingDuplicateRef] = useState(false);
   const [maxUnlockedTab, setMaxUnlockedTab] = useState(0);
-  const [isCreated, setIsCreated] = useState(false);
+  const [isCreated] = useState(false);
 
   // Unsaved-changes guard: becomes true once the user edits any form field.
   const [dirty, setDirty] = useState(false);
@@ -1006,33 +1005,7 @@ const AddMaid = () => {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [dirty]);
 
-  const fileToDataUrlLegacy = useCallback(
-    (file: File) =>
-      new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = async () => {
-          try {
-            const dataUrl = String(reader.result || "");
-            const originalSize = getImageSizeInMB(dataUrl);
-            const compressed = await compressImage(dataUrl, {
-              maxWidth: 1400,
-              maxHeight: 1400,
-              quality: 0.72,
-              maxSizeMB: 0.45,
-            });
-            resolve(compressed);
-          } catch (error) {
-            reject(error);
-          }
-        };
-        reader.onerror = () => reject(new Error("Failed to read file"));
-        reader.readAsDataURL(file);
-      }),
-    [],
-  );
-
   const fileToDataUrl = useCallback(async (file: File) => {
-    const originalSize = file.size / 1024 / 1024;
     const compressed = await compressImageFile(file, PHOTO_UPLOAD_OPTIONS);
     return compressed;
   }, []);
@@ -1100,6 +1073,7 @@ const AddMaid = () => {
   // ── Detect whether the current passport photo already has a frame burned in ──
   useEffect(() => {
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset frame detection when the photo is removed
     if (!passportOrTwoByTwoPhoto) { setDetectedFramePreset(null); return; }
     setIsDetectingFrame(true);
     detectPassportFrame(passportOrTwoByTwoPhoto)
@@ -1298,7 +1272,7 @@ const AddMaid = () => {
       }
     }
 
-    const { taskId, promise } = startMaidSaveTask({
+    const { promise } = startMaidSaveTask({
       payload,
       shouldCreate,
       authHeaders: getAgencyAdminAuthHeaders(),
@@ -1797,7 +1771,7 @@ const AddMaid = () => {
                     )}
                   </div>
                   <p className="text-[12px] font-medium text-slate-500 mb-4">
-                    Pick a frame color to composite onto the passport photo, matching the agency's physical card.
+                    Pick a frame color to composite onto the passport photo, matching the agency&apos;s physical card.
                   </p>
 
                   <div className="grid gap-4 mb-5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))" }}>
@@ -2224,7 +2198,7 @@ const SaveButtons = ({ onSave, isSaving, onUploadPhoto, isUploadingPhoto, primar
 
 // ─── Tab: Profile ─────────────────────────────────────────────────────────────
 
-const ProfileTab = memo(({ formData, setFormData, onSave, isSaving, onUploadPhoto, isUploadingPhoto }: FormTabProps) => {
+const ProfileTab = memo(function ProfileTab({ formData, setFormData, onSave, isSaving, onUploadPhoto, isUploadingPhoto }: FormTabProps) {
   const currentYear = new Date().getFullYear();
   const years = ["--", ...Array.from({ length: currentYear + 10 - 1960 + 1 }, (_, i) => String(1960 + i))];
   const days = ["--", ...Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0"))];
@@ -2243,12 +2217,14 @@ const ProfileTab = memo(({ formData, setFormData, onSave, isSaving, onUploadPhot
     year: dobMatch?.[1] ?? "--",
   }));
 
-  useEffect(() => {
+  // When dateOfBirth changes externally (a different record), resync the
+  // DD/MM/YYYY drafts during render instead of in a follow-up effect.
+  const [prevDateOfBirth, setPrevDateOfBirth] = useState(formData.dateOfBirth);
+  if (formData.dateOfBirth !== prevDateOfBirth) {
+    setPrevDateOfBirth(formData.dateOfBirth);
     const m = String(formData.dateOfBirth || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (m) {
-      setDobDraft({ day: m[3], month: m[2], year: m[1] });
-    }
-  }, [formData.dateOfBirth]);
+    if (m) setDobDraft({ day: m[3], month: m[2], year: m[1] });
+  }
 
   const contractMatch = String(introduction.contractEnds || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const [contractDraft, setContractDraft] = useState(() => ({
@@ -2943,15 +2919,15 @@ const EvalCheckbox = ({
   </label>
 );
 
-const SkillsTab = memo(
-  ({
+const SkillsTab = memo(function SkillsTab(
+  {
     formData,
     setFormData,
     onSave,
     isSaving,
     onUploadPhoto,
     isUploadingPhoto,
-  }: FormTabProps) => {
+  }: FormTabProps) {
     const workAreas = (formData.workAreas as Record<string, unknown>) || {};
     const skillsPreferences =
       (formData.skillsPreferences as Record<string, unknown>) || {};
@@ -3010,7 +2986,7 @@ const SkillsTab = memo(
 
     return (
       <TabCard>
-        <h3 className="text-xl font-bold text-slate-800">(B) Maid's Skills</h3>
+        <h3 className="text-xl font-bold text-slate-800">(B) Maid&apos;s Skills</h3>
 
         {/* ── B1. Method of Evaluation ─────────────────────────────────────── */}
         <section>
@@ -3199,7 +3175,7 @@ const employmentCountries = [
   { value: "Other Countries", label: "Other Countries" },
 ];
 
-const EmploymentHistoryTab = memo(({ formData, setFormData, onSave, isSaving, onUploadPhoto, isUploadingPhoto }: FormTabProps) => {
+const EmploymentHistoryTab = memo(function EmploymentHistoryTab({ formData, setFormData, onSave, isSaving, onUploadPhoto, isUploadingPhoto }: FormTabProps) {
   const years = ["--", ...Array.from({ length: 30 }, (_, i) => String(2000 + i))];
   const employment =
     Array.isArray(formData.employmentHistory) && formData.employmentHistory.length > 0
@@ -3349,7 +3325,7 @@ const EmploymentHistoryTab = memo(({ formData, setFormData, onSave, isSaving, on
             />
           </div>
           <p className="text-sm text-slate-700 leading-relaxed">
-            The EA is required to obtain the FDW's employment history from MOM and furnish the
+            The EA is required to obtain the FDW&apos;s employment history from MOM and furnish the
             employer with the employment history. The employer may also verify via WPOL using
             SingPass.
           </p>
@@ -3380,7 +3356,7 @@ const EmploymentHistoryTab = memo(({ formData, setFormData, onSave, isSaving, on
 
 // ─── Tab: Availability / Remark ───────────────────────────────────────────────
 
-const AvailabilityRemarkTab = memo(({ formData, setFormData, onSave, isSaving, onUploadPhoto, isUploadingPhoto }: FormTabProps) => {
+const AvailabilityRemarkTab = memo(function AvailabilityRemarkTab({ formData, setFormData, onSave, isSaving, onUploadPhoto, isUploadingPhoto }: FormTabProps) {
   const skillsPreferences = (formData.skillsPreferences as Record<string, unknown>) || {};
   const interviewOptions = (skillsPreferences.availabilityInterviewOptions as string[]) || [];
   const availabilityRemark = String(skillsPreferences.availabilityRemark || "");
@@ -3484,12 +3460,12 @@ const AvailabilityRemarkTab = memo(({ formData, setFormData, onSave, isSaving, o
 
 // ─── Tab: Introduction ────────────────────────────────────────────────────────
 
-const IntroductionTab = memo(({ formData, setFormData, onSave, isSaving, onUploadPhoto, isUploadingPhoto }: FormTabProps) => {
+const IntroductionTab = memo(function IntroductionTab({ formData, setFormData, onSave, isSaving, onUploadPhoto, isUploadingPhoto }: FormTabProps) {
   const introduction = (formData.introduction as Record<string, unknown>) || {};
   return (
     <TabCard>
       <div className="text-center space-y-1">
-        <h3 className="text-xl font-bold text-slate-800">Maid's Introduction</h3>
+        <h3 className="text-xl font-bold text-slate-800">Maid&apos;s Introduction</h3>
         <p className="text-sm text-slate-800">
           This introduction is hidden from the public. Employers must log in to view it.
         </p>
@@ -3524,7 +3500,7 @@ const IntroductionTab = memo(({ formData, setFormData, onSave, isSaving, onUploa
 
 // ─── Tab: Public Introduction ─────────────────────────────────────────────────
 
-const PublicIntroductionTab = memo(({ formData, setFormData, onSave, isSaving, onUploadPhoto, isUploadingPhoto }: FormTabProps) => {
+const PublicIntroductionTab = memo(function PublicIntroductionTab({ formData, setFormData, onSave, isSaving, onUploadPhoto, isUploadingPhoto }: FormTabProps) {
   const introduction = (formData.introduction as Record<string, unknown>) || {};
   return (
     <TabCard>
@@ -3536,7 +3512,7 @@ const PublicIntroductionTab = memo(({ formData, setFormData, onSave, isSaving, o
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-base text-amber-800 leading-relaxed space-y-2">
         <p className="font-semibold">⚠️ MOM Compliance Notice</p>
         <p>
-          EAs must comply with MOM's{" "}
+          EAs must comply with MOM&apos;s{" "}
           <a
             href="https://www.mom.gov.sg/employment-practices/employment-agencies/ealc"
             className="underline font-medium"
@@ -3549,8 +3525,8 @@ const PublicIntroductionTab = memo(({ formData, setFormData, onSave, isSaving, o
           preferences, previous employment history, and language abilities.
         </p>
         <p>
-          Avoid transactional terms that liken FDWs to commodities (e.g. "condition new",
-          "chat to buy").
+          Avoid transactional terms that liken FDWs to commodities (e.g. &quot;condition new&quot;,
+          &quot;chat to buy&quot;).
         </p>
       </div>
 
@@ -3583,7 +3559,7 @@ const PublicIntroductionTab = memo(({ formData, setFormData, onSave, isSaving, o
 
 // ─── Tab: Private Info ────────────────────────────────────────────────────────
 
-const PrivateInfoTab = memo(({ formData, setFormData, onSave, isSaving, onUploadPhoto, isUploadingPhoto }: FormTabProps) => {
+const PrivateInfoTab = memo(function PrivateInfoTab({ formData, setFormData, onSave, isSaving, onUploadPhoto, isUploadingPhoto }: FormTabProps) {
   const agencyContact = (formData.agencyContact as Record<string, unknown>) || {};
   const skillsPreferences = (formData.skillsPreferences as Record<string, unknown>) || {};
 

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 type Props = {
   value: string;
@@ -47,11 +47,14 @@ const DateInput = ({ value, onChange, disabled, className, placeholder = "DD/MM/
   const formattedFromProp = useMemo(() => (value ? isoToDmy(value) : ""), [value]);
   const [displayValue, setDisplayValue] = useState(formattedFromProp);
   const [invalid, setInvalid] = useState(false);
-
-  useEffect(() => {
+  // When the external ISO value changes (a reset or a different record), resync
+  // the editable DD/MM/YYYY text during render instead of in a follow-up effect.
+  const [prevFormatted, setPrevFormatted] = useState(formattedFromProp);
+  if (formattedFromProp !== prevFormatted) {
+    setPrevFormatted(formattedFromProp);
     setDisplayValue(formattedFromProp);
     setInvalid(false);
-  }, [formattedFromProp]);
+  }
 
   const handleBlur = () => {
     const raw = displayValue.trim();

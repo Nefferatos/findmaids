@@ -1904,12 +1904,6 @@ function getMissingFields(e: ExtractedData): string[] {
     .map(({ label }) => label);
 }
 
-function getDetectedFields(e: ExtractedData): string[] {
-  return IMPORTANT_FIELDS
-    .filter(({ key }) => e[key] != null)
-    .map(({ label }) => label);
-}
-
 // ─── Stage config ─────────────────────────────────────────────────────────────
 const STAGE_LABELS: Record<Status, { label: string; sublabel: string }> = {
   idle:       { label: "AI Biodata Upload", sublabel: "Auto-fill from PDF, Word, or image" },
@@ -2078,7 +2072,7 @@ const UploadPopup = ({ status, fileName, fieldCount, missingFields, errMsg, pct,
               <div className="rounded-xl px-3 py-3 bg-rose-500/10 border border-rose-500/20">
                 <p className="text-[13px] font-bold text-rose-400 mb-1">Daily limit reached</p>
                 <p className="text-[11px] text-slate-400 leading-snug">
-                  You've used all {DAILY_LIMIT} AI auto-fills for today. Quota resets at midnight Pacific Time.
+                  You&apos;ve used all {DAILY_LIMIT} AI auto-fills for today. Quota resets at midnight Pacific Time.
                 </p>
               </div>
               <div className="flex items-center justify-between rounded-xl px-3 py-2.5 bg-white/[0.04] border border-white/[0.07]">
@@ -2178,7 +2172,7 @@ const UploadPopup = ({ status, fileName, fieldCount, missingFields, errMsg, pct,
               {!isError && (
                 <div className="pt-1 border-t border-white/[0.05]">
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] text-slate-500">Today's usage</span>
+                    <span className="text-[10px] text-slate-500">Today&apos;s usage</span>
                     <span className={`text-[10px] font-bold ${
                       DAILY_LIMIT - usedToday <= 5  ? "text-rose-400"
                       : DAILY_LIMIT - usedToday <= 15 ? "text-amber-400"
@@ -2206,7 +2200,6 @@ const UploadPopup = ({ status, fileName, fieldCount, missingFields, errMsg, pct,
 
 // ─── Main exported component ──────────────────────────────────────────────────
 export function PdfAutofillBanner({
-  formData,
   setFormData,
 }: {
   formData:    MaidProfile;

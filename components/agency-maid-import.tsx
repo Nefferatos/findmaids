@@ -406,7 +406,6 @@ export function AgencyMaidImport({
 
           {photoUrl ? (
             <div className="flex items-center gap-3 rounded border border-[#cfe0cf] bg-[#f4fbf4] p-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={photoUrl}
                 alt="Photo found in the document"
