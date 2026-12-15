@@ -78,18 +78,15 @@ function createPrismaClient() {
     adapter: new PrismaPg(
       {
         connectionString: withSchema(connectionString),
-        // Hyperdrive closes the socket when a request ends, so a connection must
-        // never be reused *across* requests — but it can be reused across the few
-        // queries of a single request, before the response finishes. The previous
-        // `max: 1, maxUses: 1` forced every query to open a fresh connection, and
-        // concurrent queries queued behind the one slot until pg-pool raised
-        // "timeout exceeded when trying to connect" (10s) — the failure that
-        // bounced signed-in users to /login. A small pool with limited reuse plus
-        // a short idle timeout removes that queueing and the per-query handshake
-        // churn, while `idleTimeoutMillis` still tears idle connections down
-        // before the next request arrives.
+        // Hyperdrive closes its socket when a request ends, so a connection held
+        // in this pool across requests is dead — the next query sent on it hangs
+        // until `query_timeout` (8s) fires, which made signup/login/health
+        // intermittently 500/503. So each connection is used for exactly one
+        // checkout and then destroyed (`maxUses: 1`); `max: 3` keeps three
+        // concurrent slots so a handful of simultaneous queries don't queue
+        // behind a single connection (the earlier `max: 1` failure).
         max: 3,
-        maxUses: 5,
+        maxUses: 1,
         idleTimeoutMillis: 1_000,
         connectionTimeoutMillis: 10_000,
         statement_timeout: 8_000,

@@ -42,9 +42,23 @@ export async function POST(request: Request) {
   const email = parsed.data.email.toLowerCase();
   const neutralMessage =
     "If the address is eligible, verification instructions will be sent.";
-  if (
-    await prisma.user.findUnique({ where: { email }, select: { id: true } })
-  ) {
+  let existing: { id: string } | null = null;
+  try {
+    existing = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+  } catch (error) {
+    logger.error(
+      { errorType: error instanceof Error ? error.name : "unknown" },
+      "Registration email lookup failed",
+    );
+    return NextResponse.json(
+      { error: "Registration is temporarily unavailable. Please try again shortly." },
+      { status: 503 },
+    );
+  }
+  if (existing) {
     return NextResponse.json({ message: neutralMessage }, { status: 201 });
   }
 
@@ -95,15 +109,25 @@ export async function POST(request: Request) {
         role: parsed.data.accountType === "agency" ? "AGENCY" : "VISITOR",
       },
     });
+    if (parsed.data.accountType === "agency") {
+      await prisma.agencyOnboardingDraft.create({
+        data: { userId: user.id, currentStep: 1, data: {} },
+      });
+    }
   } catch (error) {
     // Roll the identity back so it cannot block a retry with the same address.
     if (supabaseUserId) await supabaseDeleteUser(supabaseUserId);
-    throw error;
-  }
-  if (parsed.data.accountType === "agency") {
-    await prisma.agencyOnboardingDraft.create({
-      data: { userId: user.id, currentStep: 1, data: {} },
-    });
+    logger.error(
+      { errorType: error instanceof Error ? error.name : "unknown" },
+      "Registration profile creation failed",
+    );
+    return NextResponse.json(
+      {
+        error:
+          "Registration is temporarily unavailable. Please try again shortly.",
+      },
+      { status: 503 },
+    );
   }
   if (supabaseConfigured) {
     // Supabase's Admin API stores the credential but never emails, so ask
