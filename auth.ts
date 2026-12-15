@@ -77,6 +77,13 @@ async function findLoginUser(identifier: string) {
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt", maxAge: 8 * 60 * 60 },
   pages: { signIn: "/login" },
+  // Pin secure cookies so the session cookie name — which Auth.js also uses as
+  // the JWT encryption salt — is deterministic. Auth.js otherwise derives it from
+  // the per-request URL protocol; the deployed Worker sees that protocol
+  // inconsistently, so the login callback writes `__Secure-authjs.session-token`
+  // while the session read looks for the unprefixed name and returns null,
+  // bouncing signed-in users back to /login.
+  useSecureCookies: process.env.APP_ENV === "production",
   providers: [
     Credentials({
       credentials: { email: {}, password: {}, totp: {} },
