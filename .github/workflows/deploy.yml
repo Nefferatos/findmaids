@@ -148,7 +148,11 @@ jobs:
 
       - name: Upload Auth runtime secrets
         run: |
-          node -e 'const keys = ["SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"]; process.stdout.write(JSON.stringify(Object.fromEntries(keys.map((key) => [key, process.env[key]]))))' |
+          # The Worker reads these at runtime; the build env above is not enough.
+          # AUTH_SECRET/NEXTAUTH_SECRET sign the session JWT — without them the
+          # credentials callback fails with `error=Configuration` (MissingSecret)
+          # and every login bounces back to /login.
+          node -e 'const keys = ["SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "AUTH_SECRET", "NEXTAUTH_SECRET"]; process.stdout.write(JSON.stringify(Object.fromEntries(keys.map((key) => [key, process.env[key]]))))' |
             npx wrangler secret bulk --name findmaids
 
       - name: Build and deploy Worker
