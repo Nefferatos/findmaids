@@ -8,6 +8,7 @@ import {
   supabaseAuthEnabled,
   supabaseCreateUser,
   supabaseDeleteUser,
+  supabaseResendConfirmation,
 } from "@/lib/supabase-auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/security/client-ip";
@@ -47,10 +48,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: neutralMessage }, { status: 201 });
   }
 
-  // Supabase Auth owns the credential and its confirmation email. New accounts are
-  // created unconfirmed so Supabase sends its built-in confirmation link; the
-  // profile row is created now so a later failure cannot leave a half-finished
-  // account. Sign-in is gated by Supabase until the user confirms.
+  // Supabase Auth owns the credential. New accounts are created unconfirmed so
+  // the password grant stays gated until the address is confirmed; the signup
+  // confirmation email is triggered below through Supabase's own `/resend`
+  // endpoint (the Admin API stores credentials but never sends mail itself).
+  // The profile row is created now so a later failure cannot leave a
+  // half-finished account.
   const supabaseConfigured = supabaseAuthEnabled();
   let supabaseUserId: string | null = null;
   if (supabaseConfigured) {
@@ -103,6 +106,30 @@ export async function POST(request: Request) {
     });
   }
   if (supabaseConfigured) {
+    // Supabase's Admin API stores the credential but never emails, so ask
+    // Supabase to send its own signup confirmation through `/resend`. That keeps
+    // Supabase as the single owner of the authentication flow (including mail),
+    // and the password grant stays gated until the user clicks that link.
+    if (!(await supabaseResendConfirmation(email))) {
+      // Roll the identity and profile back so a retry with the same address is
+      // not blocked by the half-finished account.
+      await prisma.$transaction([
+        prisma.agencyOnboardingDraft.deleteMany({ where: { userId: user.id } }),
+        prisma.user.delete({ where: { id: user.id } }),
+      ]);
+      if (supabaseUserId) await supabaseDeleteUser(supabaseUserId);
+      logger.error(
+        { reason: "supabase_resend_failed" },
+        "Unable to trigger the Supabase confirmation email",
+      );
+      return NextResponse.json(
+        {
+          error:
+            "We could not send the verification email. Please try again later.",
+        },
+        { status: 503 },
+      );
+    }
     return NextResponse.json(
       { message: "Account created. Check your email to confirm it." },
       { status: 201 },

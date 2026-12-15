@@ -18,6 +18,7 @@ import {
   supabaseDeleteUser,
   supabaseExchangeCode,
   supabaseFindUserIdByEmail,
+  supabaseResendConfirmation,
   supabaseGetIdentity,
   supabaseOAuthCallbackUrl,
   supabasePasswordGrant,
@@ -233,6 +234,29 @@ describe("supabase users", () => {
     await expect(supabaseDeleteUser("auth-user-1")).resolves.toBe(true);
     await expect(supabaseDeleteUser("auth-user-1")).resolves.toBe(true);
     expect(calls[0].init.method).toBe("DELETE");
+  });
+
+  it("asks Supabase to resend the signup confirmation email", async () => {
+    const calls = stubFetch([{ status: 200, body: {} }]);
+
+    await expect(
+      supabaseResendConfirmation("signup@example.test"),
+    ).resolves.toBe(true);
+
+    expect(calls[0].url).toBe("https://project.supabase.co/auth/v1/resend");
+    expect(calls[0].init.method).toBe("POST");
+    expect(headersOf(calls[0]).apikey).toBe("anon-key");
+    expect(bodyOf(calls[0])).toEqual({
+      type: "signup",
+      email: "signup@example.test",
+    });
+  });
+
+  it("reports false when Supabase rejects the resend", async () => {
+    stubFetch([{ status: 422, body: { msg: "unprocessable" } }]);
+    await expect(
+      supabaseResendConfirmation("signup@example.test"),
+    ).resolves.toBe(false);
   });
 
   it("finds an existing identity by e-mail across pages", async () => {

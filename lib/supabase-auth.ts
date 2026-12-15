@@ -417,6 +417,29 @@ export async function supabaseSetPassword(
   return Boolean(result && result.status < 300);
 }
 
+/**
+ * Asks Supabase to (re)send the signup confirmation email for an identity the
+ * Admin API just created.
+ *
+ * The Admin API stores credentials but never sends mail, so without this the
+ * account stays unconfirmed, the password grant rejects it as
+ * `email_not_confirmed`, and sign-in fails with "incorrect email or password".
+ * `/resend` is the native way to trigger that email so Supabase stays the
+ * single source of truth for the whole authentication flow (including mail).
+ */
+export async function supabaseResendConfirmation(email: string): Promise<boolean> {
+  const key = apiKey();
+  if (!supabaseAuthEnabled() || !key) return false;
+  const result = await authRequest("/resend", {
+    method: "POST",
+    key,
+    body: { type: "signup", email },
+  });
+  // A 2xx from /resend means Supabase accepted the request and handed the
+  // confirmation email to its mailer (no response body carries a result).
+  return Boolean(result && result.status < 300);
+}
+
 /** Removes an identity, e.g. to roll back a half-finished registration. */
 export async function supabaseDeleteUser(userId: string): Promise<boolean> {
   const key = serviceKey();
